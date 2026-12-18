@@ -17,8 +17,8 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
 authors = ["John O. R. Aoga <john.aoga@uclouvain.be>"]
-repository = "https://github.com/johnaoga/rust-cp-platform"
-license = "MIT OR Apache-2.0"
+repository = "https://github.com/yanjus/yanjucp.git"
+license = "Apache-2.0"
 
 [workspace.dependencies]
 yanju-core        = { path = "crates/yanju-core" }
