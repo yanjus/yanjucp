@@ -1,0 +1,313 @@
+# Modeling
+
+A model is a `yanju_core::Solver<S>` holding variables (in a
+`VariableStore<S>`), propagators (in a consistency algorithm) and a branching
+heuristic. Everything is built in Rust; there is no modeling language. The
+JSON `CpModel` accepted by the web UI and the bridges is a separate,
+smaller format ([web-ui.md](web-ui.md#the-cpmodel-json-format)).
+
+## State manager
+
+`Solver<S: StateManager>` picks the backtracking mechanism at compile time:
+
+| Type | Mechanism | Cost profile |
+|------|-----------|--------------|
+| `TrailingStateManager` | undo log: each reversible cell is saved at most once per level, `pop` writes the old values back | O(#modifications) per level |
+| `CopyingStateManager` | snapshot: `push` copies every registered cell, `pop` restores the copy | O(#registered cells) per level |
+
+Both give the same search (the test suites run on both). Only these two
+produce a working solver: the `StateManager` trait is public, but domain cells
+are saved by code that recognises the two built-in types, so a third-party
+manager does not undo domain changes on `pop` (see the trait documentation in
+[`state.rs`](../../crates/yanju-core/src/state.rs)).
+
+```rust
+let mut s = Solver::<TrailingStateManager>::new();
+let mut c = Solver::<CopyingStateManager>::new();
+```
+
+## Variables
+
+| Kind | Created with | Notes |
+|------|--------------|-------|
+| integer `IntVar<S>` | `Solver::add_int_var(domain)` | the variable every built-in heuristic branches on |
+| Boolean `BoolVar<S>` | `Solver::add_bool_var()` | an alias of `IntVar` with domain `{0, 1}` |
+| set `SetVar<S>` | `VariableStore::add_set_var(possible)` | lower bound (required) and upper bound (possible) domains; no built-in constraint or heuristic uses it |
+| positional sequence `SequenceVar<S>` | `Solver::add_seq_var(max_size)` | positions `0..max_size`; only the `Sequence` constraint uses it |
+| insertion sequence `SeqVar<S>` | `yanju_propagators::seqvar::add_seq_var(..)` | MaxiCP-style routing variable, see [sequence-variables.md](sequence-variables.md) |
+| pattern variables | `yanju-mining` | itemset / sequence / episode patterns, see [pattern-mining.md](pattern-mining.md) |
+| custom | `VariableStore::add_struct_var(Box<dyn StructVar<S>>)` | the extension point used by `SeqVar` and the pattern variables |
+
+Ids are `VarId(u32)`. Integer, set and positional-sequence ids live in
+separate index spaces (a set id may equal an integer id); structured
+variables (`StructVar`) carry the tag `VarId::STRUCT_TAG` and never alias an
+integer id.
+
+Reading values:
+
+```rust
+let v = s.store().get_int_var(x);        // &IntVar<S>
+let (lo, hi, n) = (v.min(), v.max(), v.domain().size());
+for value in v.domain().iter() { /* ascending */ }
+```
+
+A `SolveResult::solution` is an `Assignment` (`HashMap<VarId, i64>`) of the
+integer variables. Structured variables are read from the store inside the
+callbacks of `solve_all_with` / `minimize_with`.
+
+## Domains
+
+`yanju_core::Domain` is an activity bitmap over an immutable universe plus a
+`(min, max, size)` cache. Two storages exist (`DomainStorage`):
+
+| Storage | Universe | Membership | Cap |
+|---------|----------|------------|-----|
+| `Bitset` | the numeric span `[offset, offset + 64 * words)` | O(1) | `MAX_DOMAIN_WIDTH` = 2^24 values of span |
+| `Discrete` | sorted explicit values (`Arc<[i64]>`), bit = rank | O(log n) | `MAX_DISCRETE_CARDINALITY` = 2^20 values, any span |
+
+Constructors:
+
+| Constructor | Result |
+|-------------|--------|
+| `Domain::from_range(lo, hi)` | Bitset; **empty** if `lo > hi` or the span exceeds 2^24 |
+| `Domain::try_from_range(lo, hi)` | `None` when the span exceeds 2^24 |
+| `Domain::from_values(&[i64])` | storage chosen by `DomainStorage::Auto` (Bitset for spans up to 256 values or density above about 1/64, Discrete otherwise) |
+| `Domain::try_from_values(&[i64])` | `None` when neither storage fits |
+| `Domain::try_from_values_with_storage(&[i64], storage)` | forced storage |
+| `Domain::try_from_intervals_with_storage(..)` | union of intervals |
+
+A few values spread over the whole `i64` range are therefore cheap:
+
+```rust
+let z = s.add_int_var(Domain::from_values(&[-7, 5, 1_000_000_000]));
+```
+
+Propagators never see the storage: they use `min`, `max`, `contains`,
+`next_value`, `prev_value` and `iter`, and every bound update may land in a
+hole.
+
+Domain operations return `PropagResult`: `Changed`, `NoChange` or `Failure`
+(the domain became empty). `Failure` is the normal way to report an
+inconsistent node; it is not an error.
+
+## Posting constraints
+
+A constraint is a value implementing `Propagator<S>`. Post it with
+`Solver::add_constraint(p)` at depth 0 (before search, outside manual nodes).
+Every constructor takes a `PropId` first. Ids are chosen by the caller; keep
+them unique per solver, since they identify the propagator in failure causes,
+traces and `DomWDeg`.
+
+```rust
+use yanju_core::variables::PropId;
+use yanju_propagators::{AllDiffLevel, AllDifferent, Table};
+
+s.add_constraint(AllDifferent::with_level(PropId(0), xs.clone(), AllDiffLevel::Domain));
+// Table needs the state manager to allocate its reversible bitset.
+let t = Table::new(PropId(1), vec![xs[0], xs[1]], &[vec![0, 1], vec![1, 0]], s.state_manager_mut());
+s.add_constraint(t);
+```
+
+Constructors and factory functions are re-exported at the root of
+`yanju_propagators`.
+
+## Constraint catalogue
+
+"Strength" is the filtering each propagator reaches, as documented on its
+type. Every propagator below iterates to its own fix-point (it is idempotent)
+unless stated otherwise. Strength is a property of the propagator, not of the
+consistency algorithm: changing the algorithm (next section) changes the
+scheduling, never the pruning of an individual constraint.
+
+### Arithmetic and relations (`arith`)
+
+| Constraint | Constructor | Strength |
+|------------|-------------|----------|
+| `x <= y + c` | `LessOrEqual::new(id, x, y, c)` | domain consistency (bounds) |
+| `x = y + c` | `Equal::new(id, x, y, c)` | domain consistency |
+| `x != y + c` | `NotEqual::new(id, x, y, c)` | domain consistency (prunes once one side is fixed) |
+| `y = \|x\|` | `Absolute::new(id, x, y)` | domain consistency; `i64::MIN` removed from `x` |
+| `z = x * y` | `Mul::new(id, x, y, z)` | interval reasoning (bounds(R)) |
+| `y = max(xs)` | `Maximum::new(id, xs, y)` | bounds consistency |
+| `y = min(xs)` | `Minimum::new(id, xs, y)` | bounds consistency |
+| `Σ xs = total` | `Sum::new(id, vars, total)` | bounds consistency; domain consistency with two variables |
+| `Σ wᵢ·xᵢ = total` | `WeightedSum::new(id, vars, weights, total)` | domain consistency with two non-zero weights, bounds otherwise; incremental with three or more terms (`WeightedSum::stateless` recomputes every call) |
+
+All accept the same variable at several places and stay sound then.
+Inequalities over sums are written with an auxiliary variable, e.g.
+`Σ xs - s = 0` plus `LessOrEqual` on `s`.
+
+### Reification and Boolean logic (`logic`, `reif`)
+
+| Constraint | Constructor | Strength |
+|------------|-------------|----------|
+| `b ⇔ x = c` | `IsEqual::new(id, b, x, c)` | domain consistency |
+| `b ⇔ x <= c` | `IsLessOrEqual::new(id, b, x, c)` | domain consistency |
+| `b ⇔ x = y` | `IsEqualVar::new(id, b, x, y)` | domain consistency |
+| `b ⇔ x <= y` | `IsLessOrEqualVar::new(id, b, x, y)` | domain consistency |
+| `OR(bs)` | `Or::new(id, bs)` | domain consistency; empty clause fails |
+| `b ⇔ OR(bs)` | `IsOr::new(id, b, bs)` | domain consistency |
+| `b ⇔ Σ xs ≥ k` or `b ⇒ Σ xs ≥ k` over 0/1 vars | `BoolSumReif::new(id, b, negated, xs, k, Reif::..)` | one scan per call; `.checked(store)` validates the 0/1 precondition once at posting |
+| `x = a ⇒ y = b` | `ImplyEq::new(id, x, a, y, b)` | domain consistent for distinct `x`, `y` |
+
+### Global constraints (`constraints`)
+
+| Constraint | Constructor | Strength |
+|------------|-------------|----------|
+| all different | `AllDifferent::new(id, vars)` | `AllDiffLevel::ValueElim`: value elimination + pigeonhole check |
+| | `AllDifferent::with_level(id, vars, AllDiffLevel::Domain)` | domain consistency (Régin matching + SCC) |
+| `vars[index] = value` | `Element::new(id, array, index, value)` | domain consistency on `index` and `value`, on `array[index]` once `index` is fixed |
+| `count = \|{i : vars[i] ∈ values}\|` | `Among::new(id, vars, values, count)` | counting bounds, forces variables in / out when tight |
+| global cardinality | `Gcc::new(id, vars, lower, upper)` with `Vec<(value, count)>` | per-value counting |
+| Hamiltonian circuit on successors | `Circuit::new(id, succ)` / `Circuit::with_level(id, succ, level)` | implied AllDifferent at the given level, subtour elimination on fixed chains, strong connectivity check |
+| cumulative resource | `Cumulative::new(id, starts, durations, resources, capacity)` | time-tabling on compulsory parts |
+| gap-free positional sequence | `Sequence::new(id, seq_var)` | on a `SequenceVar`: occupied positions form the prefix `0..k` |
+
+### Scheduling and packing (`unary`, `packing`)
+
+| Constraint | Constructor | Strength |
+|------------|-------------|----------|
+| disjunctive resource | `Unary::new(id, starts, durations)` | overload checking, detectable precedences, edge finding, not-first / not-last (O(n³) per pass) |
+| bin packing | `BinPacking::new(id, items, sizes, loads)` | load bounds, total load, elimination, commitment (Shaw's rules without knapsack reasoning) |
+
+### Extensional and automata (`table`, `automaton`, `regular`)
+
+| Constraint | Constructor | Strength |
+|------------|-------------|----------|
+| positive table | `Table::new(id, vars, &tuples, sm)` | domain consistency (Compact-Table, reversible bitset) |
+| negative table | `NegativeTable::new(id, vars, &tuples)` | domain consistency |
+| `z = m[i][j]` | `element_2d(id, &m, i, j, z, sm)` | a `Table` over `(i, j, z)` |
+| regular language (NFA) | `Regular::new(id, vars, &Automaton { .. })` | domain consistency for distinct variables (Pesant layered graph) |
+| regular language (DFA over `0..n_values`) | `regular::Regular::new(id, xs, Arc<RegularDfa>)` | domain consistency for distinct variables |
+
+`yanju_propagators::Regular` (root) is the NFA version; the DFA version is
+`yanju_propagators::regular::Regular` with `RegularDfa` re-exported at the
+root.
+
+### Ordering and channelling (`structure`, `lex`)
+
+| Constraint | Constructor | Strength |
+|------------|-------------|----------|
+| `xs <=lex ys` | `LexLeq::new(id, xs, ys)` | domain consistency for distinct variables |
+| `xs <lex ys` / `<=lex` on 0/1 vectors | `LexLessBool::new(id, xs, ys, strict)` | domain consistent filtering via `lex_filter` |
+| inverse permutations | `Inverse::new(id, f, g)` | domain consistency of the channelling |
+
+### Sequence-variable constraints (`seqvar`)
+
+`Distance`, `TransitionTimes`, `Precedence`, `SubSequence`,
+`relaxed_sequence`, `Cumulative` (with `add_cumulative`), `Duration`,
+`VisitOnce` and `Load` work on `SeqVar`; see
+[sequence-variables.md](sequence-variables.md). Note that
+`yanju_propagators::Cumulative` is the scheduling constraint above and
+`yanju_propagators::seqvar::Cumulative` the sequence one.
+
+### Mining constraints
+
+Pattern-mining globals (`CoverSize`, `ClosedItemset`, `MinSupport`, PPIC, …)
+are in `yanju-mining`; see [pattern-mining.md](pattern-mining.md).
+
+Design notes and comparisons with MaxiCP / OscaR for the basic constraints:
+[../dev/design/basic-constraints.md](../dev/design/basic-constraints.md).
+
+## Consistency algorithms
+
+The consistency algorithm runs the fix-point loop over all posted
+propagators. Replace it with `Solver::add_property`:
+
+```rust
+use yanju_propagators::{Ac2001, Ac3, Ac4, Ac6};
+use yanju_core::{QueueFixPoint, SimpleFixPoint, events::EventFixPoint};
+
+s.add_property(Ac2001::new());
+```
+
+`add_property` may be called before or after constraints are posted: posted
+propagators are moved to the new algorithm in posting order. (A third-party
+algorithm that does not implement `take_propagators` makes it panic after
+constraints were posted.)
+
+| Algorithm | Crate | Scheduling |
+|-----------|-------|------------|
+| `QueueFixPoint` (default) | yanju-core | propagation queue with per-variable watch lists fed by the store's write log (as MiniCP / OscaR); models with at most 8 propagators are swept. `QueueFixPoint::always_queue()` disables the sweep, `QueueFixPoint::with_event_skip()` skips propagators by subscribed events |
+| `SimpleFixPoint` | yanju-core | re-runs every propagator until a full pass changes nothing (idempotent propagators are skipped when nothing else changed) |
+| `EventFixPoint` | yanju-core (`events`) | revises a propagator only when a subscribed event of a structured variable, or an integer variable of its scope, changed |
+| `Ac3` | yanju-propagators | FIFO queue of propagators, woken by scope variable |
+| `Ac2001` | yanju-propagators | FIFO queue of variables, per-propagator residue stamps |
+| `Ac4` | yanju-propagators | lost-support counters per propagator, LIFO worklist |
+| `Ac6` | yanju-propagators | cyclic sweep over a bitset of unsupported propagators |
+
+The AC-x names follow the classical algorithms, adapted to opaque
+propagators: an "arc" is a whole propagator, scheduled through its
+`scope()`. All algorithms reach the same fix-point on a correct model; they
+differ in how many revisions they make. The AC-x revise every propagator
+that is not `is_stateless()` at least once per fix-point. The fix-point
+design and measurements are in
+[../dev/design/fixpoint-investigation.md](../dev/design/fixpoint-investigation.md).
+
+Choosing a filtering strength is a per-constraint decision made at
+construction (`AllDifferent::with_level`, `Circuit::with_level`,
+`WeightedSum::stateless`), not through `add_property`.
+
+## Limits and configuration
+
+```rust
+use yanju_core::SolveConfig;
+s.set_config(SolveConfig {
+    time_limit_ms: Some(5_000),
+    node_limit: Some(1_000_000),
+    ..SolveConfig::default()
+});
+```
+
+`SolveConfig` also carries tracing requests (`trace_enabled`,
+`snapshot_interval`, `snapshot_buffer_size`) that the core search never
+reads; tracing is enabled by installing an observer
+([tracing.md](tracing.md)). Interruption and limits are covered in
+[search.md](search.md#limits-and-interruption).
+
+## Manual node control
+
+`push_node` / `apply` / `propagate` / `pop_node` let custom search code walk
+the tree itself with the solver's model and consistency algorithm. They do
+not update statistics or call the observer. Changes at depth 0 are
+permanent. Example from the `Solver::depth` documentation:
+
+```rust
+use yanju_core::{Decision, DecisionKind, Domain, PropagResult, Solver, TrailingStateManager};
+
+let mut s = Solver::<TrailingStateManager>::new();
+let x = s.add_int_var(Domain::from_range(0, 3));
+assert_ne!(s.propagate(), PropagResult::Failure); // root fix-point
+s.push_node();
+let d = Decision { var_id: x, value: 2, kind: DecisionKind::Assign };
+if s.apply(&d) != PropagResult::Failure && s.propagate() != PropagResult::Failure {
+    assert_eq!(s.store().get_int_var(x).min(), 2);
+}
+s.pop_node(); // every domain is back to its value at push_node
+assert_eq!(s.store().get_int_var(x).size(), 4);
+```
+
+`yanju_search::and_or_search` is built on this API ([search.md](search.md#andor-search)).
+
+## Application models (`yanju-apps`)
+
+Builders over the solver for common problems, each with a validator
+(`check_properties()`) that reports data errors before solving:
+
+| Model | Builder | Solve |
+|-------|---------|-------|
+| CVRPTW (multi-vehicle, capacities, service times, windows) | `VrpModel::builder()` | `solve()`, `solve_with(&VrpSolveOptions)` (exact or LNS), `solve_seqvar(..)` (SeqVar model), `check_solution(&routes)` |
+| routing over nodes with a depot | `RoutingModel::builder()` | `solve()` (delegates to the VRP model), `solve_single_route()` |
+| scheduling (tasks, resources, precedences, makespan) | `SchedModel::builder()` | `solve()`; uses `Cumulative` per resource and `WeightedSum` precedences |
+
+Errors are `SolveError<V> { Invalid, Infeasible, TooLarge, Unknown }` with
+the model's violation type. See
+[`crates/yanju-apps/examples/vrp.rs`](../../crates/yanju-apps/examples/vrp.rs).
+
+## Extension points (`yanju-extensions`)
+
+`yanju-extensions` defines the traits `MLModel` and `BranchingModel` and the
+wrapper types `MLPropagator`, `MLHeuristic`, `DataMiningExtractor` and
+`ReinforcementLearner`. The wrappers are interface definitions only: their
+bodies are `todo!()` and panic when called. To plug in a learned component
+today, implement `Propagator<S>` or `BranchingHeuristic<S>` directly.

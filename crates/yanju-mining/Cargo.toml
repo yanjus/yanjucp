@@ -1,0 +1,20 @@
+[package]
+name = "yanju-mining"
+description = "Constraint-based pattern mining and optimal decision trees (Rust port of OscaR-ML)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+# Derivative of OscaR-ML (LGPL-2.1-or-later), unlike the rest of the workspace.
+# See NOTICE in this directory.
+license = "LGPL-2.1-or-later"
+
+[dependencies]
+yanju-core.workspace = true
+yanju-propagators.workspace = true
+yanju-search.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

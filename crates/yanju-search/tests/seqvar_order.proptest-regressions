@@ -1,0 +1,14 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 56fe4ea1fffb87844a0bf45def8bca8122b29be96a55c4d228b83a06fff99ed1 # shrinks to (inner, roots, ordered, relaxed) = (2, Roots { required: [], excluded: [], inserted: [0] }, [1], [false, false, false, false])
+cc 1ae7025c85bcdd150bd8822533143b62f07896314ed3d6f7515ca0ea3188cb09 # shrinks to (inner, roots, orders) = (3, Roots { required: [0], excluded: [1], inserted: [] }, [([1, 2], true)])
+cc 30ffc38c49b33e485c41af552099186880082aa9e288ea3c98f26b11b7fb53ab # shrinks to (inner, roots, orders) = (3, Roots { required: [2], excluded: [], inserted: [0, 1] }, [([0, 1, 2], false), ([2, 0], false)])
+cc 88c58b581775dbe6be498f3c4c851d0d4ed5bc62210cd23ea17fefc07787d79a # shrinks to (inner, main, sub, orders) = (4, Roots { required: [], excluded: [], inserted: [1, 2, 3] }, Roots { required: [0, 1, 2, 3], excluded: [], inserted: [] }, [([3, 1], false)])
+cc d8ee10344f3521b481ef2bb2d2f6d2170f34407269af94a9a06d43a75486dd90 # shrinks to (inner, main, sub, orders) = (4, Roots { required: [], excluded: [], inserted: [0, 2] }, Roots { required: [], excluded: [], inserted: [0, 3] }, [([3, 1], false)])
+cc 02058736a1f427e019b35e954d860d37620f3e9f162e3bf6d0d78e2ef77fb7df # shrinks to (inner, main, sub, orders) = (3, Roots { required: [], excluded: [], inserted: [0] }, Roots { required: [2], excluded: [], inserted: [] }, [([0, 1, 2], false)])
+cc 524a0338aca9410ad52fbdce3eea921726c0ee62d5900be73e8103fda261ec70 # shrinks to (inner, roots, orders) = (3, Roots { required: [1], excluded: [], inserted: [] }, [([0, 2], true), ([2, 1], false)])
+cc 1d5853735770a59b9047f0d3b47ae093f25ff531de130f36aad5c01d28cbee0b # shrinks to (inner, roots, acts, orders) = (4, Roots { required: [1], excluded: [], inserted: [0, 3] }, ([(0, 1, 2), (2, 3, 1)], 2), [])

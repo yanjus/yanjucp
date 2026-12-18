@@ -1,0 +1,10 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 3497be16a4781ece3f3bac5004d9c4dd8c16b244b394f7acc365993d26335fab # shrinks to seq = EventSequence { items: [2, 2, 3], times: Some([0, 0, 0]), n_items: 4, vocab: Vocabulary { names: [], index: {} } }, o = None, minsup = 2
+cc 476018174ca30baa641ff8f8fb0731ccfa91adbaa07f0cfd5bd8c6dd89bd5706 # shrinks to seq = EventSequence { items: [1, 1], times: Some([0, 0]), n_items: 2, vocab: Vocabulary { names: [], index: {} } }, o = None, minsup = 0
+cc b917e755ca89830d234df4289ab9aca1ca2093ec1ea576af6ca21454163220d6 # shrinks to seq = EventSequence { items: [2, 1], times: Some([0, 1]), n_items: 3, vocab: Vocabulary { names: [], index: {} } }, o = Some(TimeOptions { min_span: 2, max_span: 2, min_gap: 0, max_gap: 18446744073709551615 }), ops = [(0, 91, false), (0, 0, false), (0, 0, false), (0, 0, false)]
+cc b0f031b45bf296b246f5ef87fdffb3763fdaf58e914c093a2238e3d8a7c9e602 # shrinks to seq = EventSequence { items: [1, 1], times: Some([0, 1]), n_items: 2, vocab: Vocabulary { names: [], index: {} } }, o = Some(TimeOptions { min_span: 2, max_span: 2, min_gap: 0, max_gap: 18446744073709551615 }), minsup = 0

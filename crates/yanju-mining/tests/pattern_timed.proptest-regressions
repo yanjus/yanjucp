@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 582722d832a6834f6335b2c460acddb92a6d148ecf088863e1cb3a8732b8d123 # shrinks to db = SequenceDb { seqs: [[2, 3, 3], [2, 1, 3]], times: Some([[0, 2, 4], [0, 1, 2]]), n_items: 4, vocab: Vocabulary { names: [], index: {} } }, o = TimeOptions { min_span: 3, max_span: 4, min_gap: 0, max_gap: 18446744073709551615 }, minsup = 2
+cc f8fd320db8dc9e82e33ea9c9340e02e86f671968944b408e2e853bd8fce7aa67 # shrinks to db = SequenceDb { seqs: [[3, 2, 4, 1]], times: Some([[0, 0, 0, 0]]), n_items: 5, vocab: Vocabulary { names: [], index: {} } }, o = TimeOptions { min_span: 1, max_span: 1, min_gap: 0, max_gap: 0 }, ops = [(0, 0, true), (5, 0, false), (2, 0, false), (0, 2, false), (6, 119, false)]
+cc b31fea9dc6784bd5182ed7f486f4293dc2eeee7491701f3a8b021b0a60307e71 # shrinks to db = SequenceDb { seqs: [[1, 1]], times: Some([[0, 3]]), n_items: 2, vocab: Vocabulary { names: [], index: {} } }, o = TimeOptions { min_span: 4, max_span: 4, min_gap: 0, max_gap: 3 }, minsup = 0

@@ -1,0 +1,13 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d99670849fa990be7288db6df87c41e634c0f7ff9fa1ead45d02ca08d594f296 # shrinks to inst = Inst { n: 3, dist: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], service: [0, 0, 0], tw: [(0, 0), (0, 0), (0, 1)], required: [0], excluded: [], max_total: 0 }
+cc a450b9fb029381058ddc9bbde46ea8d8791cb99b1c46e72fd553700de3a685c8 # shrinks to inst = Inst { n: 3, dist: [[0, 3, 5], [3, 0, 2], [5, 2, 0]], service: [0, 0, 0], tw: [(0, 0), (0, 0), (14, 20)], required: [], excluded: [], max_total: 8 }
+cc 2820ed334ac71b5649acf58a0b8ad265bfb46798d69abe4c335c52a2955564ef # shrinks to inst = Inst { n: 3, dist: [[0, 4, 1], [4, 0, 5], [1, 5, 0]], service: [0, 0, 0], tw: [(0, 4), (0, 0), (14, 20)], required: [], excluded: [], max_total: 5 }
+cc be4477c51448e56353389465463fa76ec12dba8cd636f74152dc06f90aa13dc6 # shrinks to inst = Inst { n: 3, dist: [[0, 2, 2], [2, 0, 0], [2, 0, 0]], service: [1, 0, 0], tw: [(14, 14), (0, 0), (14, 20)], required: [0], inserted: [], excluded: [], max_total: 0 }
+cc c77919ec2f741f408cb4afe5c6f7f69996566ab36a52e169f61bd8038b073c10 # shrinks to inst = Inst { n: 3, dist: [[0, 0, 4], [0, 0, 4], [4, 4, 0]], service: [2, 0, 0], tw: [(11, 11), (0, 0), (14, 20)], required: [], inserted: [0], excluded: [], max_total: 4 }
+cc c9a9f7cdc282cdc82af9ba1b5fff430eb26ba5261063d4b15b8a38f3ea2e7065 # shrinks to inst = Inst { n: 4, dist: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], service: [0, 0, 0, 0], tw: [(7, 7), (0, 0), (0, 0), (14, 20)], required: [1], inserted: [], excluded: [], max_total: 0, time_cons: Transition }
+cc 09db3ca9705160601c47efd8aa2af2a0b107d1aa9571710b5e2bef949b342f63 # shrinks to inst = Inst { n: 4, dist: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], service: [0, 0, 0, 0], tw: [(12, 16), (16, 16), (0, 0), (14, 20)], required: [1], inserted: [0], excluded: [], max_total: 0, time_cons: Transition }

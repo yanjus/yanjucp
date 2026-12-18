@@ -1,0 +1,163 @@
+<!doctype html>
+<!--
+  YAnJu CP Solver (Yet ANother JUstified) - yanju-web
+  Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
+  ICTEAM, UCLouvain
+  SPDX-License-Identifier: MIT OR Apache-2.0
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YAnJu CP Solver</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1>YAnJu CP</h1>
+  <div role="tablist" aria-label="Panels" class="tabs" id="tabs">
+    <button role="tab" id="tab-editor" aria-controls="panel-editor" aria-selected="true">Editor</button>
+    <button role="tab" id="tab-builder" aria-controls="panel-builder" aria-selected="false" tabindex="-1">Builder</button>
+    <button role="tab" id="tab-debugger" aria-controls="panel-debugger" aria-selected="false" tabindex="-1">Debugger</button>
+  </div>
+  <span id="ws-status" class="pill" role="status" aria-live="polite">trace: connecting</span>
+</header>
+
+<main>
+<!-- 7a: editor -->
+<section id="panel-editor" role="tabpanel" aria-labelledby="tab-editor">
+  <div class="bar">
+    <label>Template
+      <select id="tpl"><option value="">choose...</option></select>
+    </label>
+    <label>n <input id="tpl-n" type="number" min="1" max="200" value="8" class="num"></label>
+    <button id="tpl-load" type="button">Load template</button>
+    <button id="fmt" type="button">Format</button>
+  </div>
+  <div class="editor">
+    <pre id="gutter" aria-hidden="true">1</pre>
+    <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"
+      aria-label="CpModel JSON" aria-describedby="src-help"></textarea>
+  </div>
+  <p id="src-help" class="hint">JSON <code>CpModel</code> (what <code>POST /api/solve</code> accepts), not Rust source.
+    Tab indents; press Esc then Tab to leave the editor.</p>
+  <div id="validation" class="msg ok" role="status" aria-live="polite">&nbsp;</div>
+
+  <fieldset class="cfg">
+    <legend>Run configuration</legend>
+    <label>Time limit (ms) <input id="c-time" type="number" min="1" max="60000" value="10000" class="num wide"></label>
+    <label>Node limit <input id="c-nodes" type="number" min="0" placeholder="none" class="num wide"></label>
+    <label><input id="c-all" type="checkbox"> All solutions</label>
+    <label>Max solutions <input id="c-max" type="number" min="1" max="10000" value="1000" class="num wide"></label>
+    <label><input id="c-trace" type="checkbox" checked> Trace</label>
+    <label><input id="c-dom" type="checkbox" checked> Domain events</label>
+    <label>Snapshot every <input id="c-snap" type="number" min="0" value="0" class="num"> nodes</label>
+    <button id="run" type="button" class="primary">Run</button>
+  </fieldset>
+
+  <div id="results" aria-live="polite"></div>
+</section>
+
+<!-- 7b: builder -->
+<section id="panel-builder" role="tabpanel" aria-labelledby="tab-builder" hidden>
+  <p class="hint">One-way builder: the form generates JSON into the editor. Editing the JSON later does not update the form.
+    Built-in constraints only.</p>
+  <div class="cols">
+    <fieldset>
+      <legend>Variables</legend>
+      <div id="b-vars"></div>
+      <div class="bar">
+        <input id="bv-name" placeholder="name" aria-label="variable name">
+        <input id="bv-min" type="number" value="0" class="num" aria-label="min">
+        <input id="bv-max" type="number" value="9" class="num" aria-label="max">
+        <button id="bv-add" type="button">Add variable</button>
+      </div>
+      <div id="bv-err" class="msg err" role="alert"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Constraints</legend>
+      <div id="b-cons"></div>
+      <div class="draft">
+        <label>Kind <select id="bc-kind"></select></label>
+        <p id="bc-doc" class="hint"></p>
+        <div>Scope (ordered): <span id="bc-chips" class="chips"></span>
+          <select id="bc-addvar" aria-label="add variable to scope"></select>
+          <button id="bc-all" type="button">All</button> <button id="bc-clear" type="button">Clear</button></div>
+        <div id="bc-params"></div>
+        <div class="bar">
+          <button id="bc-save" type="button">Add constraint</button>
+          <button id="bc-cancel" type="button" hidden>Cancel edit</button>
+        </div>
+        <div id="bc-err" class="msg err" role="alert"></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Objective &amp; search</legend>
+      <label>Objective
+        <select id="bo-mode"><option value="none">none</option><option value="min">minimize</option><option value="max">maximize</option></select>
+      </label>
+      <label>Variable <select id="bo-var"></select></label>
+      <label>Heuristic <select id="bs-heur"></select></label>
+      <label>Consistency <select id="bs-cons"></select></label>
+      <div>Branching order (optional): <span id="bb-chips" class="chips"></span>
+        <select id="bb-add" aria-label="add branching variable"></select></div>
+    </fieldset>
+  </div>
+  <div class="bar">
+    <button id="b-gen" type="button" class="primary">Generate JSON into editor</button>
+    <button id="b-reset" type="button">Reset form</button>
+    <span id="b-msg" class="hint" role="status"></span>
+  </div>
+</section>
+
+<!-- 7c: debugger -->
+<section id="panel-debugger" role="tabpanel" aria-labelledby="tab-debugger" hidden>
+  <div class="bar">
+    <button id="d-reconnect" type="button">Reconnect from step 0</button>
+    <button id="d-snapshot" type="button">Load buffered (last 1000)</button>
+    <button id="d-clear" type="button">Clear</button>
+    <span id="d-count" class="hint"></span>
+  </div>
+  <div id="d-notices"></div>
+  <div class="dbg">
+    <div class="card">
+      <h2>Solves</h2>
+      <ul id="d-groups" class="groups"></ul>
+    </div>
+    <div class="card scrub">
+      <h2>Step scrubber</h2>
+      <div class="bar">
+        <button id="s-first" type="button" aria-label="first event">|&lt;</button>
+        <button id="s-b100" type="button" aria-label="back 100">-100</button>
+        <button id="s-prev" type="button" aria-label="previous event">&lt;</button>
+        <input id="s-range" type="range" min="0" max="0" value="0" aria-label="event index">
+        <button id="s-next" type="button" aria-label="next event">&gt;</button>
+        <button id="s-f100" type="button" aria-label="forward 100">+100</button>
+        <button id="s-last" type="button" aria-label="last event">&gt;|</button>
+      </div>
+      <div id="s-info" class="info"></div>
+    </div>
+    <div class="card tree">
+      <h2>Search tree <span id="t-note" class="hint"></span></h2>
+      <div id="t-wrap" class="treewrap" tabindex="0" aria-label="search tree"></div>
+      <p class="hint">Green: solution. Red: failure. Click or press Enter on a node to jump to it; Shift+click or Space to collapse/expand.</p>
+    </div>
+    <div class="card log">
+      <h2>Event log</h2>
+      <div class="bar">
+        <label>Type <select id="l-type"><option value="">all</option></select></label>
+        <label>Var <input id="l-var" type="number" min="0" class="num" placeholder="any"></label>
+        <label><input id="l-tail" type="checkbox" checked> follow</label>
+        <span id="l-count" class="hint"></span>
+      </div>
+      <div id="l-view" class="logview" tabindex="0" aria-label="event log"><div id="l-space"><div id="l-rows"></div></div></div>
+    </div>
+  </div>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+[package]
+name = "yanju-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "yanju-web"
+path = "src/main.rs"
+
+[dependencies]
+yanju-core.workspace = true
+yanju-bridges.workspace = true
+yanju-trace.workspace = true
+tokio.workspace = true
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+tokio-tungstenite = "0.24"
+futures-util = "0.3"

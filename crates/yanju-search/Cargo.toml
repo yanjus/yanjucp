@@ -1,0 +1,26 @@
+[package]
+name = "yanju-search"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+yanju-core.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+yanju-propagators.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "bench_search"
+harness = false
+
+[[bench]]
+name = "bench_hard"
+harness = false
+
+[[example]]
+name = "heuristics_report"

@@ -1,0 +1,26 @@
+[package]
+name = "yanju-apps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+yanju-search.workspace = true
+yanju-core.workspace = true
+yanju-propagators.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "bench_apps"
+harness = false
+
+[[bench]]
+name = "bench_hard"
+harness = false

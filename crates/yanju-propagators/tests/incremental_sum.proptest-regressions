@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc ac8dfe63eabaad44de173cf3d784c52362d0ab8587213a739266a3a003f9cf68 # shrinks to (doms, w, total) = ([[-3], [0, 1], [-1]], [0, 0, 0, 0], -6), steps = [Push]
+cc a0214de62bf6d869149918d6038793133d3a6997140273cee61f05e144b8b4cf # shrinks to (doms, w, total) = ([[-6], [-3], [1, 2, 3]], [0, 0, 0], -6), steps = [Remove(0, 0)]
+cc bd71300e716d730751635b1850d6f52e61a3a06b3ae8bfc22738de6b1c40e7c2 # shrinks to (doms, w, total) = ([[1, 2], [0, 1], [2]], [2, 3, 1], 5), steps = [Push]

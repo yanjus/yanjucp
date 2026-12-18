@@ -1,0 +1,8 @@
+/target/
+**/*.rs.bk
+*.pdb
+.DS_Store
+.claude/worktrees/
+
+# Jars downloaded by the upstream reproduction scripts
+docs/dev/upstream/**/*.jar

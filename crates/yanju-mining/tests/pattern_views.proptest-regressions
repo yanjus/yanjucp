@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 43e655c1d5f659d7c600b6a6e9d35847353207ebb780f1d9509748c71c07586d # shrinks to db = TransactionDb { trans: [[], [1, 2]], labels: Some([0, 0]), n_items: 3, supports: [0, 1, 1], vocab: Vocabulary { names: [], index: {} } }, frac = 0.015976890632605267

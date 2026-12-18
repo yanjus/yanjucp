@@ -1,0 +1,66 @@
+yanju-mining is a Rust port of the OscaR-ML module of OscaR
+(https://bitbucket.org/oscarlib/oscar), which is distributed under the
+GNU Lesser General Public License, version 2.1 or (at your option) any later
+version. This crate is therefore distributed under LGPL-2.1-or-later, unlike
+the other crates of this workspace (MIT OR Apache-2.0).
+
+Original authors of the ported Scala code, and the papers it implements:
+
+- Frequent itemset mining (FIM, ClosedFIM, CoverSize, CoverClosure, ZDC):
+  John Aoga, Pierre Schaus, Tias Guns.
+  * P. Schaus, J. O. R. Aoga, T. Guns. CoverSize: a global constraint for
+    frequency-based itemset mining. CP 2017, LNCS 10416, pp. 529-546.
+    https://doi.org/10.1007/978-3-319-66158-2_34
+  * J. Demeulenaere, R. Hartert, C. Lecoutre, G. Perez, L. Perron,
+    J.-C. Régin, P. Schaus. Compact-Table: efficiently filtering table
+    constraints with reversible sparse bit-sets. CP 2016, LNCS 9892,
+    pp. 207-223. https://doi.org/10.1007/978-3-319-44953-1_14
+  * ZDC: J. O. R. Aoga. Global constraints for mining sets and sequences.
+    PhD thesis, UCLouvain, 2019, pp. 48-49.
+    http://hdl.handle.net/2078.1/218062 ; zero-diagonal-convex scores from
+    S. Nijssen, T. Guns, L. De Raedt. Correlated itemset mining in ROC
+    space: a constraint programming approach. KDD 2009, pp. 647-656.
+    https://doi.org/10.1145/1557019.1557092
+- Sequential pattern mining (PPIC, PPDC, PPmixed, PPICt): John Aoga,
+  Pierre Schaus, Tias Guns.
+  * PPIC: J. O. R. Aoga, T. Guns, P. Schaus. An efficient algorithm for
+    mining frequent sequence with constraint programming. ECML PKDD 2016,
+    LNAI 9852, pp. 315-330. https://doi.org/10.1007/978-3-319-46227-1_20
+  * PPDC, PPmixed, PPICt: J. O. R. Aoga, T. Guns, P. Schaus. Mining
+    time-constrained sequential patterns with constraint programming.
+    Constraints 22(4):548-570, 2017.
+    https://doi.org/10.1007/s10601-017-9272-3 ; and the PhD thesis above
+    (PPDC: p. 102).
+- Frequent episode mining (EpisodeSupport, EpisodeSupportT): John Aoga,
+  Quentin Cappart, Pierre Schaus.
+  * Q. Cappart, J. O. R. Aoga, P. Schaus. EpisodeSupport: a global
+    constraint for mining frequent patterns in a long sequence of events.
+    CPAIOR 2018, LNCS 10848, pp. 82-99.
+    https://doi.org/10.1007/978-3-319-93031-2_7
+- Optimal classification trees (CoverSizeSR, split constraints, AND/OR
+  search): Hélène Verhaeghe, Siegfried Nijssen, Claude-Guy Quimper,
+  Gilles Pesant, Pierre Schaus.
+  * H. Verhaeghe, S. Nijssen, G. Pesant, C.-G. Quimper, P. Schaus. Learning
+    optimal decision trees using constraint programming. Constraints
+    25(3-4):226-250, 2020. https://doi.org/10.1007/s10601-020-09312-3
+
+The generic building blocks this crate relies on (reversible word arrays and
+sparse sets in yanju-core, the reversible sparse bitset in yanju-propagators,
+the static-order heuristic and AND/OR driver in yanju-search) are original
+code of this workspace and remain MIT OR Apache-2.0.
+
+The pattern-variable domain (src/pattern) and the decomposed models
+(src/decomp) are not ports: they are original work of J. O. R. Aoga, from
+"Pattern Variables: A Constraint Programming Computational Domain for
+Constrained Pattern Mining", research report, 2026. The decomposed models
+encode published formulations with generic constraints:
+  * itemsets: CP4IM. T. Guns, S. Nijssen, L. De Raedt. Itemset mining: a
+    constraint programming perspective. Artificial Intelligence
+    175(12-13):1951-1983, 2011. https://doi.org/10.1016/j.artint.2011.05.002
+  * sequences: CPSM. B. Negrevergne, T. Guns. Constraint-based sequence
+    mining using constraint programming. CPAIOR 2015.
+  * concept learning: T. Guns, S. Nijssen, L. De Raedt. k-Pattern set
+    mining under constraints. IEEE TKDE, 2013.
+The disjunctive concept-learning circuit of src/pattern comes from
+J. O. R. Aoga, S. Nijssen, P. Schaus. Modeling pattern set mining using
+Boolean circuits. CP 2019. https://doi.org/10.1007/978-3-030-30048-7_36

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc ff420b13fd0b89a064b7a89348a6379d528c77f4a734b6c345cc97a18bc5b716 # shrinks to seq = EventSequence { items: [1, 1, 1, 4, 4], times: None, n_items: 5, vocab: Vocabulary { names: [], index: {} } }, max_len = 2, minsup = 1, o = TimeOptions { min_span: 4, max_span: 4, min_gap: 0, max_gap: 4 }

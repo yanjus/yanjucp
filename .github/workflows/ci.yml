@@ -1,0 +1,168 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "dev"]
+  pull_request:
+    branches: ["main"]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  # ---- Build & Test (all crates, no optional features) --------------------
+  test:
+    name: Test (stable)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (warnings as errors)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Build workspace
+        run: cargo build --workspace
+
+      - name: Run tests (workspace, no bridge features)
+        run: cargo test --workspace
+        # Note: bridge tests require JVM/Gecode — they are #[ignore]d by default.
+        # To run them locally: cargo test --workspace --features jvm-bridge,gecode-bridge
+
+  # ---- Test on MSRV (Minimum Supported Rust Version) ----------------------
+  msrv:
+    name: Test (MSRV 1.85)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust 1.85
+        uses: dtolnay/rust-toolchain@1.85
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-msrv-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Build (MSRV check)
+        run: cargo build --workspace
+
+      - name: Test (MSRV check)
+        run: cargo test --workspace
+
+  # ---- Property-based tests (proptest) ------------------------------------
+  proptest:
+    name: Property tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-proptest-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Run proptest suite (yanju-core)
+        run: cargo test --package yanju-core --test proptest_state
+        env:
+          PROPTEST_CASES: 1000
+
+  # ---- Benchmarks (compile-check only on CI) ------------------------------
+  bench-check:
+    name: Benchmarks (compile check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-bench-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Check benchmarks compile
+        run: cargo bench --workspace --no-run
+
+  # ---- Bridge crates (feature-flagged, compile-check only) ----------------
+  bridges-check:
+    name: Bridges (feature compile check)
+    runs-on: ubuntu-latest
+    # Compile checks only (no JVM / Gecode needed); real-solver tests run in bridges-solvers.
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-bridges-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Check jvm-bridge feature compiles
+        run: cargo check --package yanju-bridges --features jvm-bridge
+
+      - name: Check gecode-bridge feature compiles (stub path, no Gecode installed)
+        run: cargo check --package yanju-bridges --features gecode-bridge
+
+  # ---- Real external solvers: MaxiCP + OscaR (JVM) and Gecode (C++) ---------
+  bridges-solvers:
+    name: Bridges (real MaxiCP / OscaR / Gecode)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Gecode
+        run: sudo apt-get update && sudo apt-get install -y libgecode-dev
+
+      # MAXICP_JAR / OSCAR_JAR are left unset: the bridges download the pinned
+      # releases from Maven Central and check their SHA-256 (yanju-bridges jars.rs).
+      - name: Real-solver bridge tests
+        run: cargo test --package yanju-bridges --features jvm-bridge,gecode-bridge -- --include-ignored
