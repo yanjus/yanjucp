@@ -72,14 +72,9 @@ let r = s.minimize(xs[2]);
 
 ## Licence
 
-All crates except `yanju-mining` are licensed under either of
+All crates except `yanju-mining` are licensed under Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)).
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), or
-- MIT license ([LICENSE-MIT](LICENSE-MIT)),
-
-at your option.
-
-`crates/yanju-mining` is a port of OscaR-ML and is licensed under the GNU
+`crates/yanju-mining` contains code that is a port of OscaR-ML and is licensed under the GNU
 Lesser General Public License, version 2.1 or later
 ([crates/yanju-mining/LICENSE](crates/yanju-mining/LICENSE)); see
 [crates/yanju-mining/NOTICE](crates/yanju-mining/NOTICE) for the original
@@ -93,10 +88,12 @@ submitted for inclusion in the MIT/Apache crates by you, as defined in the
 Apache-2.0 license, shall be dual licensed as above, without any additional
 terms or conditions.
 
-## Author
+## Contributors
 
 John O. R. Aoga ([@johnaoga](https://github.com/johnaoga)),
 ICTEAM, UCLouvain. <john.aoga@uclouvain.be>
+
+...
 
 ## How to cite
 
@@ -105,7 +102,7 @@ For the solver (`yanju_core`, `yanju_search`, `yanju_propagators`, etc.):
 > J. O. R. Aoga, "Yanju: Yet Another CP Solver", arXiv, 2026.
 
 ```bibtex
-@techreport{aoga2026yanju,
+@misc{aoga2026yanju,
   author      = {Aoga, John O. R. et al.},
   title       = {Yanju: Yet Another Constraint Programming Solver},
   institution = {ICTEAM, UCLouvain},
