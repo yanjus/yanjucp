@@ -1,7 +1,7 @@
 // YAnJu CP Solver (Yet ANother JUstified) - yanju-search
 // Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
 // ICTEAM, UCLouvain
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 //! `Distance` and `TransitionTimes` over `SeqVar` against brute force on
 //! random small instances (Manhattan distances on a grid, so the triangle

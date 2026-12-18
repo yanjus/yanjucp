@@ -1,7 +1,7 @@
 // YAnJu CP Solver (Yet ANother JUstified) - yanju-propagators
 // Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
 // ICTEAM, UCLouvain
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 //! The incremental `WeightedSum` / `Sum` (reversible sum of the fixed terms,
 //! three or more non-zero weights) reaches the same fix-point as the

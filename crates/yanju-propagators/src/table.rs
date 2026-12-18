@@ -1,7 +1,7 @@
 // YAnJu CP Solver (Yet ANother JUstified) - yanju-propagators
 // Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
 // ICTEAM, UCLouvain
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 //! Extensional constraints: the positive table (Compact-Table, MaxiCP's
 //! `TableCT`, OscaR's `TableCT`), the negative table (MaxiCP's

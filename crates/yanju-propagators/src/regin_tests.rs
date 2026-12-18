@@ -1,7 +1,7 @@
 // YAnJu CP Solver (Yet ANother JUstified) - yanju-propagators
 // Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
 // ICTEAM, UCLouvain
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 //! Tests for the domain-consistent `AllDifferent` (Régin): differential
 //! checks against brute force, Hall-set cases, full-search equivalence with

@@ -1,7 +1,7 @@
 // YAnJu CP Solver (Yet ANother JUstified) - yanju-propagators
 // Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
 // ICTEAM, UCLouvain
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 //! `Unary`: tasks of fixed durations on a resource that runs one task at a
 //! time (MaxiCP's `NoOverlap`, <https://github.com/aia-uclouvain/maxicp>;

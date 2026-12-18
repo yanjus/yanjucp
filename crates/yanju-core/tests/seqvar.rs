@@ -1,7 +1,7 @@
 // YAnJu CP Solver (Yet ANother JUstified) - yanju-core
 // Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
 // ICTEAM, UCLouvain
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 //! `SeqVar` (MaxiCP `CPSeqVarImpl`): the MaxiCP `CPSeqVarTest` cases on 12
 //! nodes (start 10, end 11), on both state managers, and random operation

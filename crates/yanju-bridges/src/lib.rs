@@ -1,7 +1,7 @@
 // YAnJu CP Solver (Yet ANother JUstified) - yanju-bridges
 // Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
 // ICTEAM, UCLouvain
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 //! yanju-bridges: bridges to MaxiCP (<https://github.com/aia-uclouvain/maxicp>),
 //! OscaR (<https://bitbucket.org/oscarlib/oscar>) and Gecode

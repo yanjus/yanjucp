@@ -1,7 +1,7 @@
 // YAnJu CP Solver (Yet ANother JUstified) - yanju-propagators
 // Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
 // ICTEAM, UCLouvain
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 //! Ordering and channelling: `xs <=lex ys` (MaxiCP's `LexLe`, OscaR's
 //! `LexLeq`) and `f[i] = j ⇔ g[j] = i` (MaxiCP's `InversePerm`, OscaR's

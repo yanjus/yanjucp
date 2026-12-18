@@ -2,7 +2,7 @@ yanju-mining is a Rust port of the OscaR-ML module of OscaR
 (https://bitbucket.org/oscarlib/oscar), which is distributed under the
 GNU Lesser General Public License, version 2.1 or (at your option) any later
 version. This crate is therefore distributed under LGPL-2.1-or-later, unlike
-the other crates of this workspace (MIT OR Apache-2.0).
+the other crates of this workspace (Apache-2.0).
 
 Original authors of the ported Scala code, and the papers it implements:
 
@@ -47,7 +47,7 @@ Original authors of the ported Scala code, and the papers it implements:
 The generic building blocks this crate relies on (reversible word arrays and
 sparse sets in yanju-core, the reversible sparse bitset in yanju-propagators,
 the static-order heuristic and AND/OR driver in yanju-search) are original
-code of this workspace and remain MIT OR Apache-2.0.
+code of this workspace and remain Apache-2.0.
 
 The pattern-variable domain (src/pattern) and the decomposed models
 (src/decomp) are not ports: they are original work of J. O. R. Aoga, from

@@ -11,14 +11,14 @@ variable whose cover is shared by every constraint posted on it.
 
 ## Licence
 
-Unlike the rest of the workspace (MIT OR Apache-2.0), this crate is
+Unlike the rest of the workspace (Apache-2.0), this crate is
 **LGPL-2.1-or-later**, because it derives from OscaR-ML. See
 [`NOTICE`](../../crates/yanju-mining/NOTICE),
 [`LICENSE`](../../crates/yanju-mining/LICENSE) and
 [licensing](../dev/licensing.md). The generic building blocks it uses
 (reversible arrays and sparse sets in `yanju-core`, the reversible sparse
 bitset in `yanju-propagators`, the static-order heuristic and AND/OR driver in
-`yanju-search`) stay MIT OR Apache-2.0.
+`yanju-search`) stay Apache-2.0.
 
 The pattern-variable work is described in: J. O. R. Aoga, "Pattern Variables:
 A Constraint Programming Computational Domain for Constrained Pattern

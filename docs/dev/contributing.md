@@ -62,7 +62,7 @@ with a copyright and SPDX header. In the MIT/Apache crates:
 // YAnJu CP Solver (Yet ANother JUstified) - <crate-name>
 // Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
 // ICTEAM, UCLouvain
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: Apache-2.0
 ```
 
 In `crates/yanju-mining` (sources, tests and examples), the header names the

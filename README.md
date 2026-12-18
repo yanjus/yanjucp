@@ -13,14 +13,14 @@ bridges that run the same model on MaxiCP, OscaR or Gecode.
 
 | Crate | Purpose | Licence |
 |-------|---------|---------|
-| [`yanju-core`](crates/yanju-core) | solver, state managers, domains, variables (integer, set, sequence, structured), fix-point engines, core traits | MIT OR Apache-2.0 |
-| [`yanju-propagators`](crates/yanju-propagators) | AC-3/2001/4/6 fix-points and the constraint catalogue (arithmetic, reification, globals, tables, scheduling, `SeqVar` constraints) | MIT OR Apache-2.0 |
-| [`yanju-search`](crates/yanju-search) | branching heuristics, DFS, restarts, LNS, portfolio, static order, AND/OR search, `SeqVar` heuristics | MIT OR Apache-2.0 |
-| [`yanju-trace`](crates/yanju-trace) | trace events, `.cptrace` files, snapshots, replay, `TraceObserver` | MIT OR Apache-2.0 |
-| [`yanju-apps`](crates/yanju-apps) | VRP / CVRPTW, routing and scheduling models | MIT OR Apache-2.0 |
-| [`yanju-bridges`](crates/yanju-bridges) | JSON `CpModel`, native backend, MaxiCP / OscaR (JVM) and Gecode (C++) bridges | MIT OR Apache-2.0 |
-| [`yanju-web`](crates/yanju-web) | local HTTP/WebSocket server and browser UI: model editor, solving, trace debugger | MIT OR Apache-2.0 |
-| [`yanju-extensions`](crates/yanju-extensions) | extension-point traits for learned propagators and heuristics (interfaces only) | MIT OR Apache-2.0 |
+| [`yanju-core`](crates/yanju-core) | solver, state managers, domains, variables (integer, set, sequence, structured), fix-point engines, core traits | Apache-2.0 |
+| [`yanju-propagators`](crates/yanju-propagators) | AC-3/2001/4/6 fix-points and the constraint catalogue (arithmetic, reification, globals, tables, scheduling, `SeqVar` constraints) | Apache-2.0 |
+| [`yanju-search`](crates/yanju-search) | branching heuristics, DFS, restarts, LNS, portfolio, static order, AND/OR search, `SeqVar` heuristics | Apache-2.0 |
+| [`yanju-trace`](crates/yanju-trace) | trace events, `.cptrace` files, snapshots, replay, `TraceObserver` | Apache-2.0 |
+| [`yanju-apps`](crates/yanju-apps) | VRP / CVRPTW, routing and scheduling models | Apache-2.0 |
+| [`yanju-bridges`](crates/yanju-bridges) | JSON `CpModel`, native backend, MaxiCP / OscaR (JVM) and Gecode (C++) bridges | Apache-2.0 |
+| [`yanju-web`](crates/yanju-web) | local HTTP/WebSocket server and browser UI: model editor, solving, trace debugger | Apache-2.0 |
+| [`yanju-extensions`](crates/yanju-extensions) | extension-point traits for learned propagators and heuristics (interfaces only) | Apache-2.0 |
 | [`yanju-mining`](crates/yanju-mining) | itemset, sequence and episode mining, pattern variables, optimal decision trees (port of OscaR-ML) | LGPL-2.1-or-later |
 
 ## Quick start
@@ -100,20 +100,31 @@ ICTEAM, UCLouvain. <john.aoga@uclouvain.be>
 
 ## How to cite
 
+For the solver (`yanju_core`, `yanju_search`, `yanju_propagators`, etc.):
+
+> J. O. R. Aoga, "Yanju: Yet Another CP Solver", arXiv, 2026.
+
+```bibtex
+@techreport{aoga2026yanju,
+  author      = {Aoga, John O. R. et al.},
+  title       = {Yanju: Yet Another Constraint Programming Solver},
+  institution = {ICTEAM, UCLouvain},
+  type        = {arXiv},
+  year        = {2026}
+}
+```
+
 For the pattern variables (`yanju_mining::pattern`):
 
 > J. O. R. Aoga, "Pattern Variables: A Constraint Programming Computational
-> Domain for Constrained Pattern Mining", research report, 2026.
+> Domain for Constrained Pattern Mining", Under review, 2026.
 
 ```bibtex
 @techreport{aoga2026patternvar,
   author      = {Aoga, John O. R.},
   title       = {Pattern Variables: A Constraint Programming Computational Domain for Constrained Pattern Mining},
   institution = {ICTEAM, UCLouvain},
-  type        = {Research report},
+  type        = {Under review},
   year        = {2026}
 }
 ```
-
-For the solver itself, cite the repository:
-<https://github.com/johnaoga/rust-cp-platform>.

@@ -4,7 +4,7 @@
 
 | Crate | Licence |
 |-------|---------|
-| yanju-core, yanju-propagators, yanju-search, yanju-trace, yanju-extensions, yanju-apps, yanju-bridges, yanju-web | MIT OR Apache-2.0 (`license.workspace = true`) |
+| yanju-core, yanju-propagators, yanju-search, yanju-trace, yanju-extensions, yanju-apps, yanju-bridges, yanju-web | Apache-2.0 (`license.workspace = true`) |
 | yanju-mining | LGPL-2.1-or-later |
 
 The licence boundary is the crate boundary. Each crate's `Cargo.toml` states
@@ -50,7 +50,7 @@ When adding code:
   original code, not as a translation of LGPL sources;
 - a binary or library that links yanju-mining must meet the LGPL-2.1
   conditions for that crate (in particular, allowing users to replace it with
-  a modified version); the rest of the workspace stays MIT OR Apache-2.0.
+  a modified version); the rest of the workspace stays Apache-2.0.
 
 ## Third-party algorithms and ports
 
@@ -86,7 +86,7 @@ jars are downloaded at run time from Maven Central (or given through
 them is subject to that solver's licence. The Java glue classes
 (`crates/yanju-bridges/java/`) and the C++ shim
 (`crates/yanju-bridges/gecode-shim/`) are original code under
-MIT OR Apache-2.0.
+Apache-2.0.
 
 ## Citing
 
