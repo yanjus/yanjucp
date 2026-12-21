@@ -5,9 +5,11 @@
 
 //! yanju-propagators: propagation engines (`PropFifo`, `VarFifoStamped`,
 //! `PropCounterLifo`, `PropCyclicSweep`), textbook binary arc consistency
-//! (`binary`) and built-in global constraints.
+//! (`binary`), the arc-oriented engine `ArcNetwork`, textbook n-ary
+//! generalised arc consistency (`nary`) and built-in global constraints.
 //! See specs.md § Feature 2: Pluggable Propagation.
 
+pub mod arc_network;
 pub mod arith;
 pub mod automaton;
 pub mod binary;
@@ -19,6 +21,7 @@ pub mod constraints;
 mod interrupt_tests;
 pub mod lex;
 pub mod logic;
+pub mod nary;
 pub mod packing;
 pub mod prop_counter_lifo;
 pub mod prop_cyclic_sweep;
@@ -38,6 +41,7 @@ pub mod unary;
 mod util;
 pub mod var_fifo_stamped;
 
+pub use arc_network::{ArcCounters, ArcNetwork};
 pub use arith::{Absolute, Equal, LessOrEqual, Maximum, Minimum, Mul, NotEqual};
 pub use automaton::{Automaton, Regular};
 pub use bitset::{dense_mode, set_dense_mode, BitSet, ReversibleSparseBitSet};

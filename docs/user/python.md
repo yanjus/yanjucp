@@ -1,6 +1,6 @@
 # Python bindings (`yanju`)
 
-`yanju-py` (in `bindings/python/`) exposes the solver to Python as the package `yanju`. You build a model with a Python API, solve it on the native backend and read solutions, the objective and statistics. The model is the `CpModel` IR of [bridges.md](bridges.md): it has 31 constraint kinds, is validated and resource-limited, and round-trips through the JSON of the [web UI](web-ui.md).
+`yanju-py` (in `bindings/python/`) exposes the solver to Python as the package `yanju`. You build a model with a Python API, solve it on the native backend and read solutions, the objective and statistics. The model is the `CpModel` IR of [bridges.md](bridges.md): it has 33 constraint kinds, is validated and resource-limited, and round-trips through the JSON of the [web UI](web-ui.md).
 
 ## Install
 
@@ -64,6 +64,7 @@ Everything is imported from `yanju`; the native module `yanju._yanju` is private
 | Global | `all_different(xs, level="value")` (`"domain"` for domain consistency), `element(array, index, result)`, `table(xs, tuples)`, `negative_table(xs, tuples)`, `circuit(succ)`, `cumulative(starts, durations, demands, capacity)`, `disjunctive(starts, durations)` |
 | Arithmetic | `linear(coeffs, xs, rhs)`, `sum(xs, rhs=0)`, `sliding_sequence(xs, q, lo, hi, values)`, `less_or_equal(x, y, c=0)`, `equal(x, y, c=0)`, `not_equal(x, y, c=0)` (`x <= y + c`, `x = y + c`, `x != y + c`), `absolute(x, y)`, `mul(x, y, z)`, `maximum(xs, y)`, `minimum(xs, y)` |
 | Reified, Boolean | `is_equal(b, x, c)`, `is_less_or_equal(b, x, c)`, `is_equal_var(b, x, y)`, `is_less_or_equal_var(b, x, y)`, `or_(bs)`, `is_or(b, bs)` |
+| n-ary tables (GAC) | `gac_table(xs, tuples, algo=None)`, `gac_negative_table(xs, tuples, algo=None)`: `algo` is `"CT"` (Compact-Table, the default), `"GAC3"`, `"GAC2001"`, `"GACSCHEMA"` (allowed tuples only; `validate` refuses it for the negative table) or `"STR2"` (STR-N for the negative table); names ignore case, `-` and `_` |
 | Binary relations | `binary_table(x, y, pairs, algo=None)`, `binary_negative_table(x, y, pairs, algo=None)`, `binary_predicate(x, y, op, k=0, algo=None)`: `algo` is `"AC3"`, `"AC4"`, `"AC6"`, `"AC2001"` or `None` (the model default); `op` is `"=="`, `"!="`, `"<"`, `"<="` (`x op y + k`), `"|-|=="` or `"|-|!="` (`\|x - y\| op k`) |
 | Structured | `element_2d(matrix, i, j, z)`, `lex_leq(xs, ys)`, `inverse(f, g)`, `regular(xs, n_states, initial, accepting, transitions)` (`transitions`: `(from, symbol, to)`), `bin_packing(items, sizes, loads)` |
 

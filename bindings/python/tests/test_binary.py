@@ -24,6 +24,7 @@ ENGINE_NAMES = {
     "VarFifoStamped",
     "PropCounterLifo",
     "PropCyclicSweep",
+    "ArcNetwork",
 }
 
 
@@ -190,7 +191,7 @@ def test_binary_helpers_validate_and_solve_brute_force():
 def test_engines_constant_is_the_documented_tuple():
     assert isinstance(yanju.ENGINES, tuple)
     assert all(isinstance(e, str) for e in yanju.ENGINES)
-    assert len(yanju.ENGINES) == 7
+    assert len(yanju.ENGINES) == 8
     assert set(yanju.ENGINES) == ENGINE_NAMES
 
 

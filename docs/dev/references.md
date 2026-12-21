@@ -21,6 +21,8 @@ For the licence status of ported code (OscaR-ML, MaxiCP), see
 - `demeulenaere16`: J. Demeulenaere, R. Hartert, C. Lecoutre, G. Perez, L. Perron, J.-C. Régin, P. Schaus. Compact-Table: Efficiently filtering table constraints with reversible sparse bit-sets. In *CP 2016*, LNCS 9892, pp. 207–223, Springer, 2016. https://doi.org/10.1007/978-3-319-44953-1_14
 - `ullmann07`: J. R. Ullmann. Partition search for non-binary constraint satisfaction. *Information Sciences* 177(18):3639–3678, 2007. (origin of STR) https://doi.org/10.1016/j.ins.2007.03.030
 - `lecoutre11`: C. Lecoutre. STR2: optimized simple tabular reduction for table constraints. *Constraints* 16(4):341–371, 2011. https://doi.org/10.1007/s10601-011-9107-6
+- `bessiere97`: C. Bessière, J.-C. Régin. Arc consistency for general constraint networks: preliminary results. In *Proc. IJCAI 1997*, pp. 398–404, Morgan Kaufmann, 1997. (GAC-schema) No DOI. DBLP: https://dblp.org/rec/conf/ijcai/BessiereR97
+- `li13`: H. Li, Y. Liang, J. Guo, Z. Li. Making simple tabular reduction works on negative table constraints. In *Proc. AAAI 2013*, pp. 1629–1635, AAAI Press, 2013. (STR-N) No DOI.
 
 ## Global constraints
 

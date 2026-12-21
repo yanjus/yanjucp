@@ -235,6 +235,7 @@ constraints were posted.)
 | `VarFifoStamped` | yanju-propagators | FIFO queue of variables, per-propagator residue stamps |
 | `PropCounterLifo` | yanju-propagators | lost-support counters per propagator, LIFO worklist |
 | `PropCyclicSweep` | yanju-propagators | cyclic sweep over a bitset of unsupported propagators |
+| `ArcNetwork` | yanju-propagators | FIFO of arcs `(constraint, side)` of the `BinaryAc` constraints, as in the textbook AC-3; other propagators are scheduled as by `PropFifo` |
 
 The four yanju-propagators engines are inspired by AC-3, AC-2001, AC-4 and
 AC-6 (not the textbook algorithms), adapted to opaque propagators: an "arc" is a whole propagator, scheduled through its
@@ -273,6 +274,92 @@ s.add_constraint(ne);
 first parameter is the algorithm (0 = `SearchSpec::consistency`, default
 `AC2001`; 1 = AC3, 2 = AC4, 3 = AC6, 4 = AC2001) and `SearchSpec::engine`
 chooses the engine. See [web-ui.md](web-ui.md) for the layouts.
+
+### The `ArcNetwork` engine
+
+`ArcNetwork` opens the black box for the constraints that opt in (`BinaryAc`
+does, through `Propagator::arcs()`): it keeps one FIFO of arcs `(c, side)`,
+initially every arc in posting order (side 0, then side 1), as the queue `Q` of
+Mackworth 1977. Revising `(c, side)` uses the constraint's `AcAlgo`. When it
+removes values from `v`, the arcs revising the other variable of every other
+constraint on `v` are enqueued (the arcs of `c` itself are not, as in AC-3).
+Any other propagator is scheduled as by `PropFifo`, interleaved with the arcs,
+so a model may mix both. With `AcAlgo::Ac3` everywhere it is arc-oriented AC-3,
+with `Ac2001` it is AC-2001 with its arc queue.
+
+```rust
+use yanju_propagators::ArcNetwork;
+use yanju_propagators::ArcCounters;
+
+let counters = ArcCounters::new();
+s.add_property(ArcNetwork::new().with_counters(counters.clone()).with_trace(true));
+// after the search: counters.revisions(), counters.enqueues(), counters.dequeues()
+// (the engine's last_trace() lists the arcs of the last fix-point)
+```
+
+Example: `x < y < z` over `{1, 2, 3}` (`c0: x < y`, `c1: y < z`, both AC-3).
+The trace `(constraint, side, values removed)` of the fix-point is
+
+| step | arc | removed | why |
+|------|-----|---------|-----|
+| 1 | `(c0, 0)` | 1 (`x = 3`) | no `y > 3` |
+| 2 | `(c0, 1)` | 1 (`y = 1`) | no `x < 1`; `y` changed, so `(c1, 1)` (revises `z`) is enqueued, but it already is |
+| 3 | `(c1, 0)` | 1 (`y = 3`) | no `z > 3`; enqueues `(c0, 0)` (arc of `x` on `c0`) |
+| 4 | `(c1, 1)` | 2 (`z = 1, 2`) | `y` is now `{2}`; no `z` below 3 |
+| 5 | `(c0, 0)` | 1 (`x = 2`) | needs `y > 2` |
+
+i.e. `[(0,0,1), (0,1,1), (1,0,1), (1,1,2), (0,0,1)]`, ending with
+`x = 1, y = 2, z = 3` after 5 revisions. `with_trace(true)` records this (off
+by default, cleared at each fix-point), and `ArcNetwork::with_counters`
+counts `revisions()` (calls to `revise`), `enqueues()` (initial queue included)
+and `dequeues()`; the constraint checks stay in each constraint's `AcCounters`.
+Select it in a `CpModel` with `SearchSpec::engine = "ArcNetwork"`.
+
+### n-ary generalised arc consistency
+
+`yanju_propagators::nary::NaryAc` is the n-ary counterpart of `BinaryAc`: one
+constraint over a `NaryRelation` (a `NaryExtension` of allowed or forbidden
+tuples, or a `NaryIntension` closure) of arity >= 2, with a per-constraint
+`GacAlgo`. All algorithms give the same domains (generalised arc consistency)
+and differ in work and memory, measured by `AcCounters`.
+
+```rust
+use yanju_propagators::nary::{GacAlgo, NaryAc, NaryExtension};
+
+let rel = NaryExtension::allowed(&[x, y, z], &[vec![0, 1, 2], vec![2, 2, 0]]);
+let (sm, store) = s.parts_mut();
+let c = NaryAc::try_new(PropId(0), rel, GacAlgo::Str2, store, sm)?.with_counters(counters.clone());
+s.add_constraint(c);
+```
+
+| `GacAlgo` | Needs | Idea | Use it when |
+|-----------|-------|------|-------------|
+| `Gac3` | nothing (works on intensions) | search the valid tuples of each value in lexicographic order, no memory | small hulls, intensions, or as a reference |
+| `Gac2001` | nothing | `Gac3` resumed after a reversible `Last` support | intensions with large hulls; fewer checks than `Gac3` |
+| `GacSchema` | allowed table | one current support tuple per value, supports lists | big tables with loose domains (few supports lost per removal) |
+| `Str2` | a table (STR-N for a forbidden table) | simple tabular reduction: the valid tuples in a reversible sparse set | the default for tables; tight domains, short tables |
+
+`try_new` refuses a table above `NaryAc::MAX_TUPLES` (2^24). `Gac3` and
+`Gac2001` enumerate the valid tuples inside one `propagate` (it cannot be
+interrupted), so for an extension or an intension they also need a hull-size
+product of at most `NaryAc::MAX_SEARCH` (2^20) and, for `Gac2001`, `Last`
+storage (`arity * sum of hull sizes` words) of at most 2^24; above either,
+`NaryAcError::TooLarge` (`ResourceLimit` from a `CpModel`). These two are for
+teaching and small relations: use `Str2` or Compact-Table for large tables.
+`GacSchema` over a forbidden table first builds the allowed complement over the
+domains (at most `MAX_TUPLES`); near the cap this can take seconds and hundreds
+of MiB. `GacSchema` / `Str2` over an intension is `NeedsExtension`. Counters:
+`checks()` counts calls to `check` for `Gac3` and `Gac2001` (a domain test of
+`Last` is not a check); for `GacSchema`, the support-list tuples examined while
+seeking a support; for `Str2` / STR-N (which never call `check`), the validity
+tests performed (a tuple is tested on the changed variables, stopping at its
+first invalid value). `list_ops()` and
+`removals()` as for `BinaryAc`. For Compact-Table, use `Table` /
+`NegativeTable`. In a `CpModel` the kinds `GacTable` and `GacNegativeTable`
+(`params = [algo, t1.., t2.., ..]`; 0 = Compact-Table, 1 = GAC3, 2 = GAC2001,
+3 = GACSCHEMA (allowed only), 4 = STR2 / STR-N) post one of them each; the
+tuples count towards `max_table_tuples`. See [web-ui.md](web-ui.md) for the
+layouts and [python.md](python.md) for `gac_table`.
 
 ## Limits and configuration
 

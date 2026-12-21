@@ -68,7 +68,8 @@ pub struct ModelLimits {
     pub max_total_domain_bits: u128,
     /// Max constraints.
     pub max_constraints: usize,
-    /// Max tuples summed over all `Table` and `NegativeTable` constraints.
+    /// Max tuples summed over all `Table`, `NegativeTable`, `GacTable` and
+    /// `GacNegativeTable` constraints.
     pub max_table_tuples: usize,
     /// Max total `vars` + `params` entries over all constraints.
     pub max_constraint_entries: usize,
@@ -146,10 +147,14 @@ pub const KNOWN_ENGINES: &[&str] = &[
     "VarFifoStamped",
     "PropCounterLifo",
     "PropCyclicSweep",
+    "ArcNetwork",
 ];
 
 /// The binary relation kinds (`vars = [x, y]`, `params[0]` = algorithm code).
 pub const BINARY_KINDS: [&str; 3] = ["BinaryTable", "BinaryNegativeTable", "BinaryPredicate"];
+
+/// The n-ary table kinds (`params[0]` = algorithm code, 0 = Compact-Table).
+pub const GAC_KINDS: [&str; 2] = ["GacTable", "GacNegativeTable"];
 
 /// Canonical (upper-case, no separators) form of a consistency name.
 pub fn normalize_consistency(s: &str) -> String {
@@ -206,11 +211,9 @@ impl CpModel {
     /// (which bounds the size of the tables).
     pub fn lower_binary(&self) -> std::borrow::Cow<'_, CpModel> {
         use std::borrow::Cow;
-        if !self
-            .constraints
-            .iter()
-            .any(|c| BINARY_KINDS.contains(&c.kind.as_str()))
-        {
+        if !self.constraints.iter().any(|c| {
+            BINARY_KINDS.contains(&c.kind.as_str()) || GAC_KINDS.contains(&c.kind.as_str())
+        }) {
             return Cow::Borrowed(self);
         }
         let mut m = self.clone();
@@ -218,6 +221,10 @@ impl CpModel {
             match c.kind.as_str() {
                 "BinaryTable" | "BinaryNegativeTable" => {
                     c.kind = c.kind[6..].to_string();
+                    c.params.remove(0);
+                }
+                "GacTable" | "GacNegativeTable" => {
+                    c.kind = c.kind[3..].to_string();
                     c.params.remove(0);
                 }
                 "BinaryPredicate" => {
@@ -310,8 +317,11 @@ impl CpModel {
                 gac = gac.saturating_add(self.alldiff_value_graph_size(&c.vars));
             }
             entries = entries.saturating_add(c.vars.len() + c.params.len());
-            if (c.kind == "Table" || c.kind == "NegativeTable") && !c.vars.is_empty() {
-                tuples = tuples.saturating_add(c.params.len() / c.vars.len());
+            let table = matches!(c.kind.as_str(), "Table" | "NegativeTable");
+            let gac_table = GAC_KINDS.contains(&c.kind.as_str());
+            if (table || gac_table) && !c.vars.is_empty() {
+                let k = c.params.len().saturating_sub(usize::from(gac_table)) / c.vars.len();
+                tuples = tuples.saturating_add(k);
             }
         }
         if gac > limits.max_gac_alldiff_values {
@@ -386,6 +396,11 @@ impl CpModel {
     ///   `params` = `[algo, a1, b1, a2, b2, ..]` (odd length): `(x, y)` is
     ///   (not) one of the pairs. `algo`: 0 = the model default, 1 = AC3, 2 =
     ///   AC4, 3 = AC6, 4 = AC2001.
+    /// - `GacTable`, `GacNegativeTable`: >= 2 distinct vars, `params` =
+    ///   `[algo, t1.., t2.., ..]` (length `1 + k * arity`): the tuple is
+    ///   (not) one of the `k` tuples. `algo`: 0 = Compact-Table, 1 = GAC3, 2 =
+    ///   GAC2001, 3 = GACSCHEMA (`GacTable` only), 4 = STR2 (STR-N for
+    ///   `GacNegativeTable`).
     /// - `BinaryPredicate`: 2 distinct vars, `params` = `[algo, op, k]`, `op`
     ///   0..=5: `x = y + k`, `x != y + k`, `x < y + k`, `x <= y + k`,
     ///   `|x - y| = k`, `|x - y| != k`.
@@ -548,9 +563,27 @@ fn check_shape(c: &ConstraintSpec) -> Option<&'static str> {
         "BinaryTable" | "BinaryNegativeTable" | "BinaryPredicate" if !(0..=4).contains(&p[0]) => {
             Some("algo code must be 0 (model default), 1 (AC3), 2 (AC4), 3 (AC6) or 4 (AC2001)")
         }
+        "GacTable" | "GacNegativeTable" if n < 2 || has_repeat(&c.vars) => {
+            Some("needs >= 2 distinct vars")
+        }
+        "GacTable" | "GacNegativeTable" if p.is_empty() || (p.len() - 1) % n != 0 => {
+            Some("params must be [algo, t1.., t2.., ..] (1 + k * arity values)")
+        }
+        "GacTable" | "GacNegativeTable"
+            if !(0..=4).contains(&p[0]) || (p[0] == 3 && c.kind == "GacNegativeTable") =>
+        {
+            Some("algo code must be 0 (CT), 1 (GAC3), 2 (GAC2001), 3 (GACSCHEMA, GacTable only) or 4 (STR2)")
+        }
         "Regular" => check_automaton(p),
         "BinPacking" if p.len() >= n => Some("needs [items.., loads..] with at least one load"),
         "BinPacking" if p.iter().any(|&s| s < 0) => Some("sizes must be non-negative"),
         _ => None,
     }
+}
+
+/// Whether a variable index appears twice (sort of a copy: O(n log n)).
+fn has_repeat(vars: &[u32]) -> bool {
+    let mut v = vars.to_vec();
+    v.sort_unstable();
+    v.windows(2).any(|w| w[0] == w[1])
 }

@@ -11,7 +11,7 @@ use yanju_core::{
     domain::{Domain, PropagResult},
     state::{RevWords, ReversiblePrimitive, StateManager},
     variables::{PropId, VarId, VariableStore},
-    Propagator,
+    ArcRevise, Propagator,
 };
 
 /// A binary constraint `relation(x, y)` filtered to arc consistency by the
@@ -90,6 +90,12 @@ pub(super) struct Data {
 
 /// Entry offset of the size of the last-seen domain of each side.
 pub(super) const SIZE: [usize; 2] = [0, 1];
+
+/// Entry offset of the "side not set up yet" flag of each side (`Ac4`:
+/// counters of 0 may still be in the domain; `Ac6`: no current supports
+/// yet). Set when the structures are built by an arc revision of the other
+/// side ([`ArcRevise`]); cleared by the next revision of the side.
+pub(super) const PEND: [usize; 2] = [2, 3];
 
 impl Data {
     fn empty() -> Self {
@@ -225,7 +231,7 @@ impl<S: StateManager, R: BinaryRelation> BinaryAc<S, R> {
             }
         }
         d.ent_base = words;
-        let mut ents = if with_seen { 2 } else { 0 }; // SIZE entries
+        let mut ents = if with_seen { 4 } else { 0 }; // SIZE and PEND entries
         for (k, lens) in arrays.iter().enumerate() {
             for s in 0..2 {
                 d.arr[k][s] = ents;
@@ -246,30 +252,83 @@ impl<S: StateManager, R: BinaryRelation> BinaryAc<S, R> {
     }
 }
 
-impl<S: StateManager, R: BinaryRelation> Propagator<S> for BinaryAc<S, R> {
-    fn propagate(&mut self, sm: &mut S, store: &mut VariableStore<S>) -> PropagResult {
+impl<S: StateManager, R: BinaryRelation> BinaryAc<S, R> {
+    /// Start of a call: `None` on an empty domain, else whether the storage
+    /// was (re)built for this call.
+    fn prepare(&mut self, store: &VariableStore<S>) -> Option<bool> {
         let [x, y] = self.scope;
-        let fresh = {
-            let (dx, dy) = (store.get_int_var(x).domain(), store.get_int_var(y).domain());
-            if dx.is_empty() || dy.is_empty() {
-                return PropagResult::Failure;
-            }
-            // A value outside the hulls can only come back after a `pop`
-            // above the level of the first call, which also resets `ready`;
-            // the hull test is a safety net.
-            let (lo, n) = (self.data.lo, self.data.n);
-            let inside = |s: usize, dom: &Domain| {
-                dom.min() >= lo[s] && dom.max().abs_diff(lo[s]) < n[s] as u64
-            };
-            let fresh = !self.ready.get() || !inside(0, dx) || !inside(1, dy);
-            if fresh {
-                self.layout(dx, dy);
-            }
-            fresh
-        };
+        let (dx, dy) = (store.get_int_var(x).domain(), store.get_int_var(y).domain());
+        if dx.is_empty() || dy.is_empty() {
+            return None;
+        }
+        // A value outside the hulls can only come back after a `pop`
+        // above the level of the first call, which also resets `ready`;
+        // the hull test is a safety net.
+        let (lo, n) = (self.data.lo, self.data.n);
+        let inside =
+            |s: usize, dom: &Domain| dom.min() >= lo[s] && dom.max().abs_diff(lo[s]) < n[s] as u64;
+        let fresh = !self.ready.get() || !inside(0, dx) || !inside(1, dy);
+        if fresh {
+            self.layout(dx, dy);
+        }
         // A call that failed left its pending removals: they belong to the
         // state the `pop` undid.
         self.data.stack.clear();
+        Some(fresh)
+    }
+}
+
+/// Arc revisions for an arc-oriented engine (`ArcNetwork`): `revise(side)`
+/// removes only values of `side`'s variable, with the data structures of
+/// the constraint's `AcAlgo`. `Ac3` and `Ac2001` run one `revise` of their
+/// rounds. `Ac4` and `Ac6` consume the removals of the other side since
+/// their last look at it (counters / current supports of `side`'s values);
+/// the values of `side` they remove are only taken off the domain, and the
+/// revision of the other side reads them later as removals (reversible
+/// last-seen copies, as for `propagate`). The two forms can be mixed.
+impl<S: StateManager, R: BinaryRelation> ArcRevise<S> for BinaryAc<S, R> {
+    fn arc_vars(&self) -> [VarId; 2] {
+        self.scope
+    }
+
+    fn revise(&mut self, side: usize, sm: &mut S, store: &mut VariableStore<S>) -> PropagResult {
+        debug_assert!(side < 2, "BinaryAc: side {side} out of range");
+        let side = side & 1;
+        let Some(fresh) = self.prepare(store) else {
+            return PropagResult::Failure;
+        };
+        let mut c = Ctx {
+            rel: &self.rel,
+            vars: self.scope,
+            d: &mut self.data,
+            sm,
+            store,
+            checks: 0,
+            list_ops: 0,
+            removals: 0,
+        };
+        let r = match self.algo {
+            AcAlgo::Ac3 => algos::revise3(&mut c, side),
+            AcAlgo::Ac2001 => algos::revise2001(&mut c, side),
+            AcAlgo::Ac4 => algos::ac4_arc(&mut c, side, fresh),
+            AcAlgo::Ac6 => algos::ac6_arc(&mut c, side, fresh),
+        };
+        let (checks, list_ops, removals) = (c.checks, c.list_ops, c.removals);
+        if let Some(cn) = &self.counters {
+            cn.add(checks, list_ops, removals);
+        }
+        if fresh && r != PropagResult::Failure {
+            self.ready.set(true, sm);
+        }
+        r
+    }
+}
+
+impl<S: StateManager, R: BinaryRelation> Propagator<S> for BinaryAc<S, R> {
+    fn propagate(&mut self, sm: &mut S, store: &mut VariableStore<S>) -> PropagResult {
+        let Some(fresh) = self.prepare(store) else {
+            return PropagResult::Failure;
+        };
         let mut c = Ctx {
             rel: &self.rel,
             vars: self.scope,
@@ -312,6 +371,9 @@ impl<S: StateManager, R: BinaryRelation> Propagator<S> for BinaryAc<S, R> {
     }
     fn is_stateless(&self) -> bool {
         false
+    }
+    fn arcs(&mut self) -> Option<&mut dyn ArcRevise<S>> {
+        Some(self)
     }
 }
 
@@ -501,9 +563,15 @@ impl<S: StateManager, R: BinaryRelation> Ctx<'_, S, R> {
     /// successful `Ac4` / `Ac6` call; the bitsets are kept equal to the
     /// domains by `kill` and `delta`).
     pub fn seen_sizes_commit(&mut self) {
-        for (s, e) in SIZE.into_iter().enumerate() {
-            let size = self.dom(s).size() as u32;
-            self.set_ent(e, size);
+        for s in 0..2 {
+            self.seen_size_commit(s);
         }
+    }
+
+    /// Record the current size of side `s` as its last-seen size (its
+    /// bitset was just made equal to the domain by `delta`).
+    pub fn seen_size_commit(&mut self, s: usize) {
+        let size = self.dom(s).size() as u32;
+        self.set_ent(SIZE[s], size);
     }
 }

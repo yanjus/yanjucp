@@ -81,7 +81,7 @@ fn native_solutions(m: &CpModel) -> (Vec<Vec<i64>>, SolveStatus) {
 
 #[test]
 fn test_queens8_binary_predicate_92_under_every_engine_and_algo() {
-    assert_eq!(KNOWN_ENGINES.len(), 7);
+    assert_eq!(KNOWN_ENGINES.len(), 8);
     for &engine in KNOWN_ENGINES {
         for algo in 0..=4 {
             let m = queens_model(8, algo, search(Some(engine), None));

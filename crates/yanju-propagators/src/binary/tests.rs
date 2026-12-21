@@ -238,3 +238,90 @@ fn test_extension_matrix_is_bounded_by_the_hull_product() {
         sm.pop();
     }
 }
+
+/// Arc revisions (`ArcRevise`) mixed with whole `propagate` calls and
+/// backtracking: every algorithm gives the AC-3 domains. Random relations
+/// and walks (xorshift, fixed seeds).
+#[test]
+fn test_arc_revisions_mixed_with_propagate_and_pop_match_ac3() {
+    let mut seed = 0x1234_5678_9ABC_DEF1u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    for _ in 0..300 {
+        let dx: Vec<i64> = (0..6).filter(|_| next() % 4 != 0).collect();
+        let dy: Vec<i64> = (0..6).filter(|_| next() % 4 != 0).collect();
+        if dx.is_empty() || dy.is_empty() {
+            continue;
+        }
+        let pairs: Vec<(i64, i64)> = (0..6)
+            .flat_map(|a| (0..6).map(move |b| (a, b)))
+            .filter(|_| next() % 2 == 0)
+            .collect();
+        // One script of steps: 0/1 = revise side, 2 = propagate,
+        // 3 = push + remove a value, 4 = pop.
+        let script: Vec<u64> = (0..30).map(|_| next()).collect();
+        let mut reference: Option<Vec<[Vec<i64>; 2]>> = None;
+        for algo in AcAlgo::ALL {
+            let mut sm = SM::new();
+            let mut st = VariableStore::<SM>::new();
+            let x = st.add_int_var(Domain::from_values(&dx));
+            let y = st.add_int_var(Domain::from_values(&dy));
+            let mut c = BinaryAc::new(PropId(0), Extension::allowed(x, y, &pairs), algo, &mut sm);
+            let mut out = Vec::new();
+            let mut depth = 0;
+            let mut dead = false;
+            for &r in &script {
+                match r % 5 {
+                    k @ (0 | 1) if !dead => {
+                        let arcs = c.arcs().unwrap();
+                        dead = arcs.revise(k as usize, &mut sm, &mut st) == PropagResult::Failure;
+                    }
+                    2 if !dead => {
+                        dead = c.propagate(&mut sm, &mut st) == PropagResult::Failure;
+                    }
+                    3 if !dead && depth < 4 => {
+                        sm.push();
+                        depth += 1;
+                        let v = [x, y][(r >> 8) as usize % 2];
+                        let vals: Vec<i64> = st.get_int_var(v).domain().iter().collect();
+                        let a = vals[(r >> 16) as usize % vals.len()];
+                        dead = st.get_int_var_mut(v).remove(a, &mut sm) == PropagResult::Failure;
+                    }
+                    4 if depth > 0 => {
+                        sm.pop();
+                        depth -= 1;
+                        dead = false;
+                    }
+                    _ => {}
+                }
+                // After two revisions in a row (or a propagate), the
+                // closure is reached: compare with a fresh AC-3 run.
+                if !dead {
+                    let a = c.arcs().unwrap().revise(0, &mut sm, &mut st);
+                    let b = c.arcs().unwrap().revise(1, &mut sm, &mut st);
+                    dead = a == PropagResult::Failure || b == PropagResult::Failure;
+                    if !dead {
+                        assert_eq!(
+                            c.propagate(&mut sm, &mut st),
+                            PropagResult::NoChange,
+                            "{algo:?}: arcs left work to propagate"
+                        );
+                    }
+                }
+                out.push(if dead {
+                    [Vec::new(), Vec::new()]
+                } else {
+                    doms(&st, [x, y])
+                });
+            }
+            match &reference {
+                None => reference = Some(out),
+                Some(want) => assert_eq!(&out, want, "{algo:?}"),
+            }
+        }
+    }
+}

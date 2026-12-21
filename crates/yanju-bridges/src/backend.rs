@@ -82,7 +82,7 @@ impl Backend {
     /// `Minimum`, reified relations, `Or` / `IsOr`, `NegativeTable`,
     /// `Element2D`, `LexLeq`, `Inverse`, `Regular`, `BinPacking`) maps to each
     /// solver's own constraint where one exists and is sound; the three binary
-    /// relation kinds are lowered to `Table` / `NegativeTable` first
+    /// relation kinds and the two GAC table kinds are lowered to `Table` / `NegativeTable` first
     /// ([`CpModel::lower_binary`]); the per-kind
     /// translation is listed at the top of each glue. `Regular` is a table
     /// decomposition over state variables in the three external solvers; the
@@ -179,6 +179,8 @@ pub const ALL_KINDS: &[&str] = &[
     "BinaryTable",
     "BinaryNegativeTable",
     "BinaryPredicate",
+    "GacTable",
+    "GacNegativeTable",
 ];
 
 /// MaxiCP interval variables live in `[0, MAXICP_HORIZON]`

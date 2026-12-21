@@ -65,10 +65,10 @@ fn assert_valid(m: &CpModel) {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn test_all_kinds_has_31_distinct_entries() {
-    assert_eq!(ALL_KINDS.len(), 31);
+fn test_all_kinds_has_33_distinct_entries() {
+    assert_eq!(ALL_KINDS.len(), 33);
     let distinct: BTreeSet<&str> = ALL_KINDS.iter().copied().collect();
-    assert_eq!(distinct.len(), 31);
+    assert_eq!(distinct.len(), 33);
     for k in BINARY_KINDS {
         assert!(ALL_KINDS.contains(&k), "{k} missing from ALL_KINDS");
     }
@@ -205,12 +205,13 @@ fn test_known_engines_is_the_documented_list() {
         "VarFifoStamped",
         "PropCounterLifo",
         "PropCyclicSweep",
+        "ArcNetwork",
     ]
     .into_iter()
     .collect();
     let got: BTreeSet<&str> = KNOWN_ENGINES.iter().copied().collect();
     assert_eq!(got, want);
-    assert_eq!(KNOWN_ENGINES.len(), 7);
+    assert_eq!(KNOWN_ENGINES.len(), 8);
 }
 
 fn with_engine(name: &str) -> CpModel {

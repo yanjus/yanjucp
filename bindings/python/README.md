@@ -20,7 +20,7 @@ print(m.solve().values)                  # one placement
 print(len(m.solve_all()))                # 92
 ```
 
-- 31 constraint kinds (`yanju.KINDS`), one typed helper per kind, plus the generic `Model.add`.
+- 33 constraint kinds (`yanju.KINDS`), one typed helper per kind, plus the generic `Model.add`.
 - `minimize` / `maximize`, `solve`, `solve_all`, time and node limits, resource `limits`.
 - The GIL is released during a search; Ctrl-C (`KeyboardInterrupt`) stops it.
 - Models round-trip through the JSON of the YAnJu web UI (`to_json` / `Model.from_json`).

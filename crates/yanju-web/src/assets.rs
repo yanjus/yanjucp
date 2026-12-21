@@ -141,6 +141,8 @@ const KIND_DOCS: &[(&str, &str, &str, &str, &str)] = &[
     ("BinaryTable", "ints", "Exactly 2 distinct vars [x, y].", "[algo, a1, b1, a2, b2, ..] (odd length; no pairs = infeasible): (x, y) is one of the pairs. algo: 0 = model default (consistency), 1 = AC3, 2 = AC4, 3 = AC6, 4 = AC2001.", "0, 0, 1, 1, 0"),
     ("BinaryNegativeTable", "ints", "Exactly 2 distinct vars [x, y].", "[algo, a1, b1, ..] (odd length; no pairs = no restriction): (x, y) is none of the pairs. algo as for BinaryTable.", "0, 0, 1, 1, 0"),
     ("BinaryPredicate", "ints", "Exactly 2 distinct vars [x, y].", "[algo, op, k]: op 0: x = y + k; 1: x != y + k; 2: x < y + k; 3: x <= y + k; 4: |x - y| = k; 5: |x - y| != k. algo as for BinaryTable.", "0, 1, 0"),
+    ("GacTable", "ints", "The scope (arity n >= 2, distinct vars).", "[algo, t1.., t2.., ..] (length 1 + k * n; no tuple = infeasible): the scope takes one of the k tuples. algo: 0 = Compact-Table, 1 = GAC3, 2 = GAC2001, 3 = GACSCHEMA, 4 = STR2.", "1, 0, 1, 2, 2, 2, 0"),
+    ("GacNegativeTable", "ints", "The scope (arity n >= 2, distinct vars).", "[algo, t1.., t2.., ..] (length 1 + k * n; no tuple = no restriction): the scope takes none of the k tuples. algo: 0 = Compact-Table, 1 = GAC3, 2 = GAC2001, 4 = STR-N (3 is refused).", "0, 0, 1, 2"),
 ];
 
 /// `GET /api/kinds`: constraint kinds the native backend accepts, parameter layouts

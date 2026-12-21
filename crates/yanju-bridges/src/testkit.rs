@@ -128,6 +128,9 @@ pub fn holds(c: &ConstraintSpec, x: &[i64]) -> bool {
         "BinaryTable" | "BinaryNegativeTable" => {
             p[1..].chunks(2).any(|t| t == [v[0], v[1]]) == (c.kind == "BinaryTable")
         }
+        "GacTable" | "GacNegativeTable" => {
+            p[1..].chunks(n).any(|t| t == v.as_slice()) == (c.kind == "GacTable")
+        }
         "BinaryPredicate" => {
             let (a, b, k) = (i128::from(v[0]), i128::from(v[1]), i128::from(p[2]));
             match p[1] {
@@ -423,6 +426,15 @@ pub fn random_model(rng: &mut Rng, kinds: &[&str]) -> CpModel {
                 }
                 p
             }
+            "GacTable" | "GacNegativeTable" => {
+                let mut a = rng.range(0, 4);
+                if kind == "GacNegativeTable" && a == 3 {
+                    a = 4;
+                }
+                let mut p = vec![a];
+                p.extend((0..k * rng.below(6) as usize).map(|_| rng.range(-2, 5)));
+                p
+            }
             "BinaryPredicate" => {
                 scope.truncate(2);
                 vec![rng.range(0, 4), rng.range(0, 5), rng.range(-3, 3)]
@@ -578,6 +590,8 @@ pub const NEW_KINDS: &[&str] = &[
     "BinaryTable",
     "BinaryNegativeTable",
     "BinaryPredicate",
+    "GacTable",
+    "GacNegativeTable",
     "Disjunctive",
 ];
 
@@ -1019,6 +1033,7 @@ mod tests {
             "NotEqual",
             "NegativeTable",
             "BinaryNegativeTable",
+            "GacNegativeTable",
         ];
         for (k, &(sat, unsat)) in seen.iter().enumerate() {
             let need_unsat = usize::from(!always.contains(&kinds[k]));

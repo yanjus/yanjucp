@@ -54,6 +54,7 @@ Vars = Iterable[Var]
 
 
 _ALGOS = {"AC3": 1, "AC4": 2, "AC6": 3, "AC2001": 4}
+_GAC_ALGOS = {"CT": 0, "GAC3": 1, "GAC2001": 2, "GACSCHEMA": 3, "STR2": 4}
 _OPS = {"==": 0, "!=": 1, "<": 2, "<=": 3, "|-|==": 4, "|-|!=": 5}
 
 
@@ -65,6 +66,16 @@ def _algo_code(algo: Optional[str]) -> int:
     if name not in _ALGOS:
         raise ValueError(f"unknown algo {algo!r} (known: {', '.join(_ALGOS)})")
     return _ALGOS[name]
+
+
+def _gac_code(algo: Optional[str]) -> int:
+    """``None`` -> 0 (Compact-Table), else the code of the named algorithm."""
+    if algo is None:
+        return 0
+    name = str(algo).replace("-", "").replace("_", "").upper()
+    if name not in _GAC_ALGOS:
+        raise ValueError(f"unknown algo {algo!r} (known: {', '.join(_GAC_ALGOS)})")
+    return _GAC_ALGOS[name]
 
 
 def _flat_pairs(pairs: Iterable[Sequence[int]]) -> list[int]:
@@ -283,3 +294,21 @@ class Model(_yanju.Model):
         if op not in _OPS:
             raise ValueError(f"unknown op {op!r} (known: {', '.join(_OPS)})")
         self.add("BinaryPredicate", [x, y], [_algo_code(algo), _OPS[op], k])
+
+    # ---- n-ary generalised arc consistency ----------------------------------
+
+    def gac_table(
+        self, xs: Vars, tuples: Iterable[Sequence[int]], algo: Optional[str] = None
+    ) -> None:
+        """``xs`` equals one of the allowed ``tuples``. ``algo``: "CT" (Compact-Table,
+        the default), "GAC3", "GAC2001", "GACSCHEMA" or "STR2"."""
+        xs = list(xs)
+        self.add("GacTable", xs, [_gac_code(algo), *self._flat_tuples(xs, tuples)])
+
+    def gac_negative_table(
+        self, xs: Vars, tuples: Iterable[Sequence[int]], algo: Optional[str] = None
+    ) -> None:
+        """``xs`` equals none of the forbidden ``tuples``. ``algo`` as for ``gac_table``
+        ("STR2" is STR-N here; "GACSCHEMA" is refused by ``validate``)."""
+        xs = list(xs)
+        self.add("GacNegativeTable", xs, [_gac_code(algo), *self._flat_tuples(xs, tuples)])

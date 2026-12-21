@@ -169,6 +169,14 @@ variable, or an empty scope, wakes everyone. Propagators that declare
 `is_stateless()` are skipped at fix-point entry when no scope `VarStamp`
 changed since the last successful fix-point.
 
+**`ArcNetwork`** (yanju-propagators, `arc_network.rs`): a propagator that
+opts in through `Propagator::arcs()` (an `ArcRevise`, today only `BinaryAc`)
+is scheduled as two arcs `(c, side)` in one FIFO with in-queue flags; the
+other propagators are queued as by `PropFifo`, interleaved with the arcs.
+`nary/` holds `NaryAc` (GAC3, GAC2001, GAC-schema, STR2 / STR-N) over a
+`NaryRelation`; the `CpModel` kinds `GacTable` / `GacNegativeTable` map to it
+(code 0 to `Table` / `NegativeTable`) in `yanju-bridges/src/native.rs`.
+
 **Interruption** ([`interrupt.rs`](../../crates/yanju-core/src/interrupt.rs)):
 the solver passes an `Interrupt` (cancel flag + deadline) to the algorithm
 before each search call; `InterruptPoll::tick` reads the flag every revision

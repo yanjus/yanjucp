@@ -28,6 +28,7 @@
 //! | `LexLeq`, `Inverse` | `LexLeq`, `Inverse`                                          |
 //! | `Regular`         | `Regular` over an `Automaton`                                  |
 //! | `BinPacking`      | `BinPacking`                                                   |
+//! | `GacTable`, `GacNegativeTable` | code 0: `Table` / `NegativeTable`; 1 to 4: `NaryAc` (`Gac3`, `Gac2001`, `GacSchema`, `Str2`) |
 //! | `BinaryTable`, `BinaryNegativeTable`, `BinaryPredicate` | `BinaryAc` over `Extension` / `Predicate` (algo code 0 = `SearchSpec::consistency`) |
 //!
 //! `SequenceVar` has no native translation (`UnsupportedFeature`).
@@ -80,11 +81,13 @@ use yanju_core::{
 use yanju_propagators::binary::{
     AcAlgo, BinaryAc, BinaryAcError, BinaryRelation, Extension, PredOp, Predicate,
 };
+use yanju_propagators::nary::{GacAlgo, NaryAc, NaryAcError, NaryExtension};
 use yanju_propagators::{
-    element_2d, Absolute, AllDiffLevel, AllDifferent, Among, Automaton, BinPacking, Circuit,
-    Cumulative, Element, Equal, Inverse, IsEqual, IsEqualVar, IsLessOrEqual, IsLessOrEqualVar,
-    IsOr, LessOrEqual, LexLeq, Maximum, Minimum, Mul, NegativeTable, NotEqual, Or, PropCounterLifo,
-    PropCyclicSweep, PropFifo, Regular, Sum, Table, Unary, VarFifoStamped, WeightedSum,
+    element_2d, Absolute, AllDiffLevel, AllDifferent, Among, ArcNetwork, Automaton, BinPacking,
+    Circuit, Cumulative, Element, Equal, Inverse, IsEqual, IsEqualVar, IsLessOrEqual,
+    IsLessOrEqualVar, IsOr, LessOrEqual, LexLeq, Maximum, Minimum, Mul, NegativeTable, NotEqual,
+    Or, PropCounterLifo, PropCyclicSweep, PropFifo, Regular, Sum, Table, Unary, VarFifoStamped,
+    WeightedSum,
 };
 use yanju_search::{DomDeg, DomWDeg, FirstFail, ImpactBased, RandomVal, RandomVar};
 use yanju_trace::{SharedTracer, TraceEvent, TraceObserver};
@@ -354,6 +357,7 @@ fn load(model: &CpModel, limits: &ModelLimits) -> Result<Loaded, BridgeError> {
         Some(Some("VarFifoStamped")) => b.solver.add_property(VarFifoStamped::new()),
         Some(Some("PropCounterLifo")) => b.solver.add_property(PropCounterLifo::new()),
         Some(Some("PropCyclicSweep")) => b.solver.add_property(PropCyclicSweep::new()),
+        Some(Some("ArcNetwork")) => b.solver.add_property(ArcNetwork::new()),
         Some(_) => unreachable!("validated"),
     }
     let default_algo = match model.search.consistency.as_deref() {
@@ -464,6 +468,35 @@ fn load(model: &CpModel, limits: &ModelLimits) -> Result<Loaded, BridgeError> {
             "NegativeTable" => {
                 let tuples: Vec<Vec<i64>> = p.chunks(xs.len()).map(<[i64]>::to_vec).collect();
                 b.solver.add_constraint(NegativeTable::new(id, xs, &tuples));
+            }
+            kind @ ("GacTable" | "GacNegativeTable") => {
+                let tuples: Vec<Vec<i64>> = p[1..].chunks(xs.len()).map(<[i64]>::to_vec).collect();
+                let neg = kind == "GacNegativeTable";
+                match p[0] {
+                    0 if neg => {
+                        b.solver.add_constraint(NegativeTable::new(id, xs, &tuples));
+                    }
+                    0 => {
+                        let t = Table::new(id, xs, &tuples, b.solver.state_manager_mut());
+                        b.solver.add_constraint(t);
+                    }
+                    k => {
+                        let rel = if neg {
+                            NaryExtension::forbidden(&xs, &tuples)
+                        } else {
+                            NaryExtension::allowed(&xs, &tuples)
+                        };
+                        let (sm, store) = b.solver.parts_mut();
+                        let c = NaryAc::try_new(id, rel, GacAlgo::ALL[k as usize - 1], store, sm)
+                            .map_err(|e| match e {
+                            NaryAcError::TooLarge { .. } => {
+                                BridgeError::ResourceLimit(e.to_string())
+                            }
+                            _ => BridgeError::InvalidModel(e.to_string()),
+                        })?;
+                        b.solver.add_constraint(c);
+                    }
+                }
             }
             kind @ ("BinaryTable" | "BinaryNegativeTable" | "BinaryPredicate") => {
                 let algo = match p[0] {

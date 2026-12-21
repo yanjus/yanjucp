@@ -293,6 +293,18 @@ CASES = {
         ("BinaryPredicate", [0, 1], [0, 5, 1]),
         lambda v: abs(v[0] - v[1]) != 1,
     ),
+    "gac_table": (
+        [(0, 3)] * 3,
+        lambda m, x: m.gac_table(x, [(0, 1, 2), (2, 2, 0)], algo="GAC3"),
+        ("GacTable", [0, 1, 2], [1, 0, 1, 2, 2, 2, 0]),
+        lambda v: tuple(v) in {(0, 1, 2), (2, 2, 0)},
+    ),
+    "gac_negative_table": (
+        [(0, 3)] * 3,
+        lambda m, x: m.gac_negative_table(x, [(0, 1, 2)]),
+        ("GacNegativeTable", [0, 1, 2], [0, 0, 1, 2]),
+        lambda v: tuple(v) != (0, 1, 2),
+    ),
 }
 
 
@@ -304,9 +316,10 @@ def test_cases_cover_every_helper_name():
         "minimum", "is_equal", "is_less_or_equal", "is_equal_var",
         "is_less_or_equal_var", "or_", "is_or", "element_2d", "lex_leq",
         "inverse", "regular", "bin_packing", "binary_table",
-        "binary_negative_table", "binary_predicate",
+        "binary_negative_table", "binary_predicate", "gac_table",
+        "gac_negative_table",
     }  # fmt: skip
-    assert len(helpers) == 31
+    assert len(helpers) == 33
     for h in helpers:
         assert callable(getattr(Model, h)), h
         assert any(c.startswith(h) for c in CASES), h

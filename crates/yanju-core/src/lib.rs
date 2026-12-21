@@ -107,6 +107,32 @@ pub trait Propagator<S: StateManager>: Send + Sync {
     fn is_stateless(&self) -> bool {
         false
     }
+    /// Opt-in (default `None`): a binary constraint that can revise one of
+    /// its two arcs at a time returns itself as an [`ArcRevise`], so an
+    /// arc-oriented engine (`yanju_propagators::ArcNetwork`) can schedule
+    /// its arcs `(c, side)` instead of the whole propagator. Engines that
+    /// do not know about arcs keep calling `propagate`.
+    fn arcs(&mut self) -> Option<&mut dyn ArcRevise<S>> {
+        None
+    }
+}
+
+/// The two arcs of a binary constraint, revised one side at a time (the
+/// `REVISE(x_i, x_j)` of Mackworth's AC-3). See specs.md § Feature 2,
+/// "Arc-oriented engine `ArcNetwork`".
+pub trait ArcRevise<S: StateManager> {
+    /// Variables of side 0 (x) and side 1 (y).
+    fn arc_vars(&self) -> [VarId; 2];
+    /// Revise one side: remove the values of `side`'s variable that have no
+    /// support on the other side, with this constraint's own data
+    /// structures. Only `side`'s variable is modified. Returns `Failure`,
+    /// `Changed` or `NoChange`, like [`Propagator::propagate`].
+    fn revise(
+        &mut self,
+        side: usize,
+        sm: &mut S,
+        store: &mut variables::VariableStore<S>,
+    ) -> PropagResult;
 }
 
 /// A branching heuristic selects the next variable/value assignment.

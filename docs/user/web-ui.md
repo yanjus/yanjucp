@@ -179,7 +179,7 @@ All four top-level fields are required; `objective` may be `null`.
   [search.md](search.md).
 - `consistency`: the default algorithm of the binary relation kinds: `AC3`, `AC4`, `AC6` or `AC2001` (default when absent);
   case-insensitive, `-` and `_` ignored (`"ac-2001"` is accepted). No effect on a model without binary kinds.
-- `engine`: `Queue` (default when absent), `Simple`, `Event`, `PropFifo`, `VarFifoStamped`, `PropCounterLifo` or `PropCyclicSweep`; same name matching. Native backend only.
+- `engine`: `Queue` (default when absent), `Simple`, `Event`, `PropFifo`, `VarFifoStamped`, `PropCounterLifo`, `PropCyclicSweep` or `ArcNetwork`; same name matching. Native backend only.
 - `branching`: validated (indices must exist) but **ignored** by the native
   backend, which branches on all variables.
 
@@ -222,6 +222,10 @@ rejected with `422` and the message "constraint `<kind>` is not supported by bac
 | `BinaryTable` | exactly 2 distinct: `[x, y]` | `[algo, a1, b1, a2, b2, ..]` (odd length; no pairs = infeasible) | `(x, y)` is one of the pairs. `algo`: 0 = the model default (`search.consistency`), 1 = AC3, 2 = AC4, 3 = AC6, 4 = AC2001. |
 | `BinaryNegativeTable` | exactly 2 distinct: `[x, y]` | `[algo, a1, b1, ..]` (odd length; no pairs = no restriction) | `(x, y)` is none of the pairs. |
 | `BinaryPredicate` | exactly 2 distinct: `[x, y]` | `[algo, op, k]` | `op` 0: `x = y + k`; 1: `x != y + k`; 2: `x < y + k`; 3: `x <= y + k`; 4: `\|x - y\| = k`; 5: `\|x - y\| != k`. |
+| `GacTable` | >= 2 distinct: the scope | `[algo, t1.., t2.., ..]` (length `1 + k * arity`; no tuple = infeasible) | The scope takes one of the `k` tuples. `algo`: 0 = Compact-Table, 1 = GAC3, 2 = GAC2001, 3 = GACSCHEMA, 4 = STR2. |
+| `GacNegativeTable` | >= 2 distinct: the scope | `[algo, t1.., t2.., ..]` (length `1 + k * arity`; no tuple = no restriction) | The scope takes none of the `k` tuples. `algo`: 0 = Compact-Table, 1 = GAC3, 2 = GAC2001, 4 = STR-N (3 is invalid). |
+
+GAC3 and GAC2001 refuse a hull-size product above 2^20 (or `Last` storage above 2^24 words) with a resource-limit error; use 0 (Compact-Table) or 4 for large tables. GACSCHEMA over a forbidden table is not available here.
 
 Validation also checks that every index in `vars`, `objective.var` and
 `search.branching` exists, and that `heuristic` / `consistency` / `engine` are known
