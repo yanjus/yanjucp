@@ -9,6 +9,20 @@ members = [
     "crates/yanju-extensions",
     "crates/yanju-web",
     "crates/yanju-mining",
+    "bindings/python",
+]
+# `cargo build` / `cargo test` at the root skip the Python binding (it needs a
+# Python interpreter); `--workspace` includes it.
+default-members = [
+    "crates/yanju-core",
+    "crates/yanju-propagators",
+    "crates/yanju-search",
+    "crates/yanju-bridges",
+    "crates/yanju-apps",
+    "crates/yanju-trace",
+    "crates/yanju-extensions",
+    "crates/yanju-web",
+    "crates/yanju-mining",
 ]
 resolver = "3"
 
@@ -17,8 +31,8 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
 authors = ["John O. R. Aoga <john.aoga@uclouvain.be>"]
-repository = "https://github.com/yanjus/yanjucp.git"
-license = "Apache-2.0"
+repository = "https://github.com/johnaoga/rust-cp-platform"
+license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 yanju-core        = { path = "crates/yanju-core" }
@@ -43,6 +57,7 @@ anyhow       = "1"
 proptest     = "1"
 criterion    = { version = "0.5", features = ["html_reports"] }
 j4rs         = { version = "0.19" }
+pyo3         = { version = "0.30", features = ["abi3-py310"] }
 
 [profile.release]
 opt-level = 3

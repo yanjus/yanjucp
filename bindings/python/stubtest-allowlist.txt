@@ -1,0 +1,3 @@
+# stubtest: classes are @disjoint_base at runtime (needs a newer typing_extensions than 3.10 supports)
+yanju._yanju.Model
+yanju._yanju.__all__

@@ -18,6 +18,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Python (the yanju-py crate links libpython)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -53,6 +58,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Python (the yanju-py crate links libpython)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
 
       - name: Install Rust 1.85
         uses: dtolnay/rust-toolchain@1.85
@@ -102,6 +112,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Python (the yanju-py crate links libpython)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -166,3 +181,70 @@ jobs:
       # releases from Maven Central and check their SHA-256 (yanju-bridges jars.rs).
       - name: Real-solver bridge tests
         run: cargo test --package yanju-bridges --features jvm-bridge,gecode-bridge -- --include-ignored
+
+  # ---- Python bindings (yanju-py): maturin develop + pytest ------------------
+  python:
+    name: Python (${{ matrix.os }}, ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.10" }
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: macos-latest, python: "3.13" }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-python-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: The binding must not depend on yanju-mining (LGPL)
+        shell: bash
+        run: |
+          if cargo tree -p yanju-py -e normal | grep -q yanju-mining; then
+            echo "yanju-py depends on yanju-mining" >&2
+            exit 1
+          fi
+
+      - name: Build the extension (maturin develop, release) and install pytest
+        shell: bash
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          pip install maturin pytest
+          cd bindings/python
+          maturin develop --release
+
+      - name: Stubs match the extension (stubtest)
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          pip install mypy typing_extensions
+          python -m mypy.stubtest yanju._yanju --allowlist bindings/python/stubtest-allowlist.txt
+
+      - name: Fast tests
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          pytest bindings/python/tests -m "not slow"
+
+      - name: Slow tests (long solves, GIL, Ctrl-C)
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          pytest bindings/python/tests -m slow

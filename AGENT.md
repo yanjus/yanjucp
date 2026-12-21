@@ -74,6 +74,15 @@ All nine crates are implemented and tested (`cargo test --workspace` is green; b
 - Extension points: the traits `MLModel` and `BranchingModel`, and the structs `MLPropagator`, `MLHeuristic`, `DataMiningExtractor`, `ReinforcementLearner`
 - **Do NOT implement** the `todo!()` bodies — the interfaces are the deliverable
 
+### Feature 9: Python bindings (`bindings/python`, crate `yanju-py`, package `yanju`)
+- **Spec**: specs.md Feature 11. PyO3 + maturin, abi3 (CPython >= 3.10), over `CpModel` + `NativeBackend` only (no bridge features, never `yanju-mining`: LGPL)
+- **Tests**: pytest in `bindings/python/tests/` (not `cargo test`: `[lib] test = false`)
+- **Key edge cases**:
+  - `BridgeError` → Python exception mapping (`InvalidModelError` is also a `ValueError`); a solver panic raises `SolverError`, never aborts the interpreter
+  - GIL released during the search; Ctrl-C (`KeyboardInterrupt`) cancels through the cancel flag and the model stays usable
+  - `IntVar` of another model → `ValueError`; out-of-range ints → `OverflowError`
+  - `solve_all` with an objective → `InvalidModelError`; `max_solutions` truncation reported (`truncated`, `complete`)
+
 ## How to run tests
 
 ```bash
@@ -105,6 +114,10 @@ cargo test -p yanju-bridges --features gecode-bridge
 cargo bench -p yanju-core
 cargo bench -p yanju-propagators
 
+# Python bindings (in a virtualenv; keep CARGO_TARGET_DIR outside the repo in the container)
+cd bindings/python && uv venv && . .venv/bin/activate && uv pip install maturin pytest
+maturin develop && pytest tests
+
 # Lint (must be clean for CI)
 cargo clippy --workspace --all-targets -- -D warnings
 
@@ -129,7 +142,8 @@ cargo fmt --check
 | Bridge mechanism | JVM (MaxiCP, OscaR): j4rs + a small Java glue class per solver, embedded and compiled with the JDK's `javac` on first use (needs a JDK, not just a JRE). Gecode: hand-written `extern "C"` C++ shim compiled by `build.rs` with `cc` (changed from bindgen, 2026-11-21). All bridges exchange models/results via the text format in `yanju-bridges/src/textproto.rs` | j4rs cannot pass Java lambdas (stop predicate, solution listener), hence the glue. bindgen cannot usefully bind Gecode's C++ API (templates, class hierarchies, exceptions) and needs libclang at build time |
 | Domain representation | `SmallVec<[u64;4]>` bitset + interval cache | GPU-friendly, SIMD-compatible |
 | Domain storage (2026-12-05) | `DomainStorage { Bitset, Discrete, Auto }`, **Auto is the default** (`from_range`/`from_values`). Discrete = immutable sorted `Arc<[i64]>` universe (≤ 2^20 values) + activity bitset indexed by rank; Auto picks Bitset for spans ≤ 256 or density ≥ ~1/64, Discrete otherwise; ranges are always Bitset. Legacy dense serde bytes unchanged | Wide sparse domains (values spread over `i64`) cost the span or were rejected; dense models must keep the exact Bitset behaviour and speed |
-| Data mining (2026-12-06) | New `yanju-mining` crate (OscaR-ML port) is **LGPL-2.1-or-later**; everything it needs that is generic goes in the Apache-licensed crates: yanju-core `RevWords`, `RevSparseSet`, manual node API, `solve_all_with`; yanju-propagators `ReversibleSparseBitSet`; yanju-search `StaticOrder` + AND/OR driver (user-approved) | Licence boundary = crate boundary; generic pieces are reusable by any global constraint / custom search |
+| Data mining (2026-12-06) | New `yanju-mining` crate (OscaR-ML port) is **LGPL-2.1-or-later**; everything it needs that is generic goes in the MIT/Apache crates: yanju-core `RevWords`, `RevSparseSet`, manual node API, `solve_all_with`; yanju-propagators `ReversibleSparseBitSet`; yanju-search `StaticOrder` + AND/OR driver (user-approved) | Licence boundary = crate boundary; generic pieces are reusable by any global constraint / custom search |
+| Python bindings (2026-12-18) | `yanju-py` in `bindings/python/` (same repo), PyO3 over `CpModel` + `NativeBackend`, abi3 wheels for PyPI; Julia later via a C ABI | Crates are not on crates.io; IR changes land with their binding; `CpModel` already validates and limits |
 | Trace streaming | `tokio::sync::broadcast` → WebSocket | Low-latency, survives disconnect |
 | GPU strategy | Design for it; do not implement kernels | Drop-in trait impls when needed |
 | Snapshot serialization | bincode | Fast, compact |

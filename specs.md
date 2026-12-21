@@ -21,7 +21,7 @@
 
 ## Scope
 
-### In V1 scope
+### In scope
 - **Native Rust core**: trait-based state management (trailing + copy-based), generic over `StateManager`; integer, Boolean, set, positional sequence (`SequenceVar`), insertion-based sequence (`SeqVar`) and structured (`StructVar`) variables.
 - **Pluggable propagation**: fix-point algorithms chosen at run time with `add_property`: `QueueFixPoint` (default), `SimpleFixPoint`, `EventFixPoint` (yanju-core) and AC-3, AC-4, AC-6, AC-2001 (yanju-propagators); a catalogue of propagators.
 - **Pluggable search**: built-in heuristics + custom heuristic injection via trait; DFS, restarts, LNS, portfolio, static order, AND/OR search.
@@ -29,12 +29,13 @@
 - **Web platform**: `yanju-web` serves a single-page UI (JSON `CpModel` editor with live validation, one-way form builder generating JSON, trace debugger) plus `POST /api/solve`, `/api/validate`, `GET /api/kinds` and trace streaming. **Planned**: a Monaco editor for the Rust DSL and a drag-and-drop canvas builder (they need the sandboxing decision, open question 6).
 - **Application libraries**: VRP / CVRPTW, routing, scheduling — models, `check_properties()` validators and solve helpers.
 - **Constraint-based data mining**: `yanju-mining` (port of OscaR-ML: itemsets, sequences, episodes, pattern variables, optimal decision trees).
+- **Python bindings**: `yanju-py` (PyO3, maturin, abi3 wheels for PyPI) over the `CpModel` IR and the native backend (Feature 11). **Planned**: Julia bindings through a C ABI.
 - **Extension points**: CP4Learning interfaces in `yanju-extensions` (traits and types only; bodies are `todo!()`).
 - **Parallel design**: all core types `Send + Sync`; portfolio solving on `std::thread::scope`. **Planned**: work-stealing search via Rayon.
 - **GPU-friendly data representations**: `u32` ids, bitset domains, flat arrays. **Planned**: GPU kernels (design only).
 - **Experiment/activity logging**: structured trace export (`.cptrace` files) for offline analysis.
 
-### Out of the V1 scope
+### Out of scope (first implementation milestone)
 - GPU kernel implementation (designed for, not built)
 - Full MiniZinc compatibility (bridge possible later)
 - Distributed solving across multiple machines
@@ -57,12 +58,13 @@
 | MaxiCP / Oscar bridge | JNI via the `j4rs` crate + an embedded Java glue class per solver | Both solvers run on the JVM; j4rs cannot pass Java lambdas, hence the glue |
 | Gecode bridge | Hand-written `extern "C"` C++ shim compiled by `build.rs` with `cc` (no bindgen) | bindgen cannot usefully bind Gecode's C++ API (templates, exceptions) and needs libclang |
 | CPU parallelism | `std::thread::scope` (portfolio). **Planned**: Rayon (work-stealing DFS) | Portfolio runs a few long, blocking, cancellable solver runs — scoped OS threads + a shared `AtomicBool` fit better than a pool. Rayon stays in `[workspace.dependencies]` for future work-stealing search; no crate uses it yet |
+| Python bindings | PyO3 + maturin (abi3, CPython ≥ 3.10), in `bindings/python/` | Binds Rust directly (exceptions, classes, GIL release) without a C layer in between; maturin builds PyPI wheels |
 | Async I/O | Tokio | WebSocket streaming, async web server |
 | Property-based tests | `proptest` | Validate domain invariants, push/pop correctness |
 | Benchmarks | `criterion` | Stable micro-benchmarks across consistency algorithms |
 | Build system | Cargo workspace | Monorepo — one workspace, many crates |
 | CI | GitHub Actions (`.github/workflows/ci.yml`) | fmt, clippy, build, test (stable and MSRV), proptest, bench compile check, bridge feature checks, real-solver bridge tests |
-| Packaging | **Planned**: Docker image (web app) + crates.io (library crates). Today: build from source | |
+| Packaging | Python: wheels for PyPI (`yanju`) built in CI, published by the user. **Planned**: Docker image (web app) + crates.io (library crates). Today the Rust crates build from source | |
 
 ---
 
@@ -82,6 +84,8 @@ rust-cp-platform/
 │   ├── yanju-extensions/    # CP4Learning extension-point traits (interfaces only)
 │   ├── yanju-mining/        # Pattern mining + optimal decision trees (OscaR-ML port, LGPL-2.1+)
 │   └── yanju-web/           # Axum HTTP + WebSocket server; embedded SPA in static/
+├── bindings/
+│   └── python/              # yanju-py: PyO3 module + `yanju` Python package (maturin)
 └── docs/                    # user and developer guides
 ```
 
@@ -136,7 +140,7 @@ The Solver emits search events through the `SearchObserver<S>` trait defined in 
 
 ### Feature 1: Core Solver (`yanju-core`)
 
-**What it does**: Defines the fundamental Rust traits, the solver, state managers, domains and variables. Every other crate depends on this. `#![forbid(unsafe_code)]`: zero `unsafe` in `yanju-core` (`yanju-bridges` is the only crate with `unsafe`: the Gecode FFI and one `libc` call).
+**What it does**: Defines the fundamental Rust traits, the solver, state managers, domains and variables. Every other crate depends on this. `#![forbid(unsafe_code)]`: zero `unsafe` in `yanju-core` (`yanju-bridges` is the only crate with hand-written `unsafe`: the Gecode FFI and one `libc` call; `yanju-py` contains only the `unsafe` that the PyO3 macros generate).
 
 **Key traits** (as implemented):
 
@@ -689,7 +693,7 @@ Status: implemented, except the `yanju-extensions` hooks (planned). User guide: 
 
 **What it does**: Rust port of OscaR-ML: frequent / closed / discriminative itemset mining, sequential pattern mining (with time constraints), frequent episode mining, and optimal classification trees, all as native global constraints on this solver. Decomposed models exist only as declared baselines (`yanju_mining::decomp`, below). Motivation: the CPMpy port (`cp4dm-cpmpy-oscar-ml`) had to re-implement a CP engine inside the CPMpy solver interface because CPMpy cannot host stateful incremental globals; here they are first-class propagators.
 
-**Licence**: `yanju-mining` is LGPL-2.1-or-later (derivative of OscaR-ML, see `crates/yanju-mining/NOTICE`); the generic building blocks it needs live in the MIT/Apache crates (user decision; `docs/dev/licensing.md`).
+**Licence**: `yanju-mining` is LGPL-2.1-or-later (derivative of OscaR-ML, see `crates/yanju-mining/NOTICE`); the generic building blocks it needs live in the MIT/Apache crates (user decision; `docs/dev/licensing.md`). **Planned**: Python access through a separate LGPL package `yanju-mining` (Feature 11), never inside the MIT/Apache `yanju` wheel.
 
 **Layering** (what is generic goes down, what is mining-specific stays in `yanju-mining`):
 
@@ -721,6 +725,155 @@ Status: implemented, except the `yanju-extensions` hooks (planned). User guide: 
 **Decomposed baselines** (`yanju_mining::decomp`, level STD of the PatternVar study): CP4IM itemsets (`post_std_itemset`), the CPSM sequence decomposition (`post_std_sequence`: one `EmbedReif` per sequence, `ImplyEq` epsilon tail, `BoolSumReif` frequency, `NonEmptyPattern` so the empty pattern is never a solution, as in the native models) and STD concept learning, built from generic `yanju-propagators` constraints only; same solutions as the native models (`tests/decomp_parity.rs`). `std_*_entries` give their variable-occurrence counts (memory proxy).
 
 **Testing**: OscaR's own test expectations ported; brute-force parity on fixtures and proptest-random databases; Trailing vs Copying and fix-point agreement (default fix-point, AC-3, AC-2001, AC-4, AC-6 for the FIM family); optimal trees vs brute force (60 random databases × depth 1–3 × complete / non-complete × cache / bound × value orderings × both managers).
+
+---
+
+### Feature 11: Python bindings (`yanju-py`)
+
+Status: in progress (branch `feat/yanju-py`). User guide: `docs/user/python.md`. **Planned**: Julia bindings through a C ABI (`yanju-capi` + `Yanju.jl` over `ccall`), tracked as GitHub issue #44.
+
+**What it does**: makes the solver usable from Python. You build a `CpModel` with a Python API, solve it on the native backend, and read solutions, the objective and statistics as Python objects. Install with `pip install yanju` (PyPI wheels; the user decides when to publish).
+
+**Why `CpModel` and not `yanju-core` directly**: the IR already has validation, resource limits, JSON serialization and a backend contract. That keeps the binding thin, makes every model portable to the web UI (`/api/solve` accepts the same JSON) and to the bridges, and avoids exposing the generic `Solver<S>`, trait objects and `Arc`-shared cells to Python. The cost is that Python sees only the 28 `CpModel` kinds; the IR grows when needed (for example issue #7, sparse domains).
+
+**Layout** (in this repository, not a separate one: the `yanju-*` crates are not on crates.io, and an IR change and its binding must land in the same commit):
+
+```
+bindings/python/
+├── Cargo.toml          # crate `yanju-py`, lib name `_yanju`, crate-type cdylib, publish = false, [lib] test = false, doctest = false
+├── pyproject.toml      # maturin build backend, project name `yanju`, dynamic version (= workspace version), requires-python >= 3.10
+├── README.md           # PyPI long description
+├── src/lib.rs          # PyO3 module `yanju._yanju`
+├── python/yanju/__init__.py   # public API: re-exports + typed constraint helpers (pure Python)
+├── python/yanju/_yanju.pyi    # type stubs of the native module
+├── python/yanju/py.typed
+└── tests/test_*.py     # pytest suite
+```
+
+- Workspace member, **not** in `default-members`, so `cargo build` / `cargo test` from the root are unchanged; `--workspace` (CI) includes it. `[lib] test = false` keeps `cargo test --workspace` from linking a test binary against libpython; the Python behaviour is tested with pytest.
+- Dependencies: `yanju-bridges` (default features only: no JVM, no Gecode), `yanju-core` (`SolveConfig`, `SolveStatus`), `serde_json`, `pyo3` (features `abi3-py310` and the extension-module setup of the PyO3 version in use; macOS link arguments through `pyo3-build-config` in `build.rs` if that version needs them). One abi3 wheel per platform covers CPython 3.10+.
+- **Licence**: MIT OR Apache-2.0, like the core. `yanju-py` must not depend on `yanju-mining` (LGPL) directly or transitively; CI checks this with `cargo tree -p yanju-py`. The licence files and `THIRD_PARTY_NOTICES.md` go into the wheel and the sdist.
+- **No hand-written `unsafe`** (PyO3 macros generate some; the crate has `#![deny(unsafe_code)]` unless the PyO3 macros make that impossible, in which case this is noted in the module docs). The Feature 1 statement "`yanju-bridges` is the only crate with `unsafe`" still holds for hand-written code.
+
+**Python API** (module `yanju`; the native module `yanju._yanju` is private):
+
+- `yanju.__version__`: the workspace version. `yanju.KINDS`, `yanju.HEURISTICS`, `yanju.CONSISTENCIES`: tuples of `ALL_KINDS`, `KNOWN_HEURISTICS`, `KNOWN_CONSISTENCY`.
+- **`Model()`** (native class, subclassed in Python to add the typed helpers):
+  - `int_var(min, max, name=None) -> IntVar`: appends a `VarSpec`; the default name is `x{index}`. `min > max` raises `InvalidModelError` immediately. `bool_var(name=None)` is `int_var(0, 1, name)`. `int_vars(n, min, max, prefix="x") -> list[IntVar]` names them `{prefix}{i}` with `i` from 0 to `n - 1`.
+  - `add(kind, vars, params=()) -> None`: appends a `ConstraintSpec` as is. This is the generic escape hatch for every IR kind.
+    - `vars` items are `IntVar`s of this model or integer indices (any object with `__index__`, e.g. numpy integers; `bool` raises `TypeError`, here and wherever an integer is expected, `limits` values included; the same `__index__` rule applies to every integer argument). An `IntVar` of another model raises `ValueError`; an index out of range raises `InvalidModelError`; another type raises `TypeError`. `params` are Python ints; a value outside `i64` raises `OverflowError`.
+    - Shape errors (wrong arity, bad params) and unknown kinds are reported by `validate()` and `solve*()`, not by `add`, because validation is per model. `add` stays O(len(vars) + len(params)).
+  - Typed helpers (pure Python, one per kind, each a call to `add` with the layout of `docs/user/web-ui.md`):
+    - `all_different(xs, level="value")`; `level` is `"value"` (`[0]`) or `"domain"` (`[1]`).
+    - `element(array, index, result)`; `table(xs, tuples)`; `negative_table(xs, tuples)`; `circuit(succ)`.
+    - `cumulative(starts, durations, demands, capacity)`; `disjunctive(starts, durations)`.
+    - `linear(coeffs, xs, rhs)`; `sum(xs, rhs=0)`; `sliding_sequence(xs, q, lo, hi, values)`.
+    - `less_or_equal(x, y, c=0)`; `equal(x, y, c=0)`; `not_equal(x, y, c=0)`.
+    - `absolute(x, y)`; `mul(x, y, z)`; `maximum(xs, y)`; `minimum(xs, y)`.
+    - `is_equal(b, x, c)`; `is_less_or_equal(b, x, c)`; `is_equal_var(b, x, y)`; `is_less_or_equal_var(b, x, y)`.
+    - `or_(bs)`; `is_or(b, bs)`; `element_2d(matrix, i, j, z)`; `lex_leq(xs, ys)`; `inverse(f, g)`.
+    - `regular(xs, n_states, initial, accepting, transitions)`, where `transitions` is an iterable of `(from, symbol, to)`.
+    - `bin_packing(items, sizes, loads)`.
+    - Argument mistakes the helper can see locally raise `ValueError`: `len(durations) != len(starts)`, `len(coeffs) != len(xs)` in `linear`, `len(sizes) != len(items)` in `bin_packing`, a tuple of the wrong length, `len(xs) != len(ys)` in `lex_leq`, or a ragged `matrix`. Everything else is left to `validate()`.
+    - Helpers always write optional parameters explicitly. `all_different` writes `[0]` or `[1]`; `sum` writes `[rhs]`; `less_or_equal`, `equal` and `not_equal` write `[c]`, so defaults serialise as `[0]`.
+  - `minimize(x)`, `maximize(x)`, `clear_objective()`.
+  - `set_search(heuristic=None, consistency=None, branching=None)` sets `SearchSpec`. Names are checked by `validate()`.
+  - Read-only: `num_vars`, `num_constraints`, `vars` (`list[IntVar]`), `objective` (`None` or `(IntVar, "min" | "max")`).
+  - `validate(limits=None) -> None` runs `Backend::Native.validate_model` and then `check_limits`, raising the mapped exception.
+  - `to_json() -> str` (the `CpModel` JSON of `/api/solve`) and `Model.from_json(s) -> Model` (classmethod; a non-`str` argument raises `TypeError`; `serde_json` errors raise `InvalidModelError`; the model is not validated until it is used). The round trip is exact: `Model.from_json(m.to_json()).to_json() == m.to_json()`.
+  - `Model` accepts and ignores constructor arguments, so Python subclasses may define their own `__init__`. `copy()`, `from_json` and `__deepcopy__` create the new instance through `cls.__new__(cls)` (no `__init__` call) and `copy()` also copies the instance `__dict__` (shallow for `copy.copy`, deep for `copy.deepcopy`). In that copy every `IntVar` of the source model is replaced by the `IntVar` of the same index in the new model (also inside containers for the deep copy; for the shallow copy only direct attribute values and flat lists/tuples of `IntVar`s held directly by an attribute, which become new lists/tuples; other containers stay shared), so the common pattern `self.xs = self.int_vars(...)` keeps working on the copy. `IntVar` copies are itself. `__slots__` of subclasses and `__new__` overrides with required arguments are not supported by `copy`/`from_json` (documented).
+  - Read-only accessors never raise on an unvalidated model: `repr` and `objective` of a model whose objective index is out of range show `?` / raise `InvalidModelError`.
+  - Mutating a `Model` while it is being solved (from another thread or a signal handler) is allowed and does not affect the running solve, which works on its own clone; a borrow conflict is never a panic.
+  - `int_vars(n, ...)` rejects a batch `n` that would push the variable count past `u32::MAX` with `ValueError` (nothing is added); allocation failure is `MemoryError`. Model size is otherwise limited at solve time by `limits`, as for `int_var`.
+  - `copy() -> Model`: an independent deep copy, also used by `copy.copy` and `copy.deepcopy`. `__repr__` shows the numbers of variables and constraints and the objective.
+  - `solve(*, time_limit_ms=None, node_limit=None, limits=None) -> SolveResult`.
+  - `solve_all(*, max_solutions=None, time_limit_ms=None, node_limit=None, limits=None) -> AllSolutions`. A model with an objective raises `InvalidModelError`. `max_solutions=0` raises `ValueError`.
+  - `limits` is `None` (`ModelLimits::default()`), the string `"unlimited"` (`ModelLimits::UNLIMITED`) or a dict that overrides some `ModelLimits` fields by name. An unknown key, a negative value or any other string raises `ValueError`; another type raises `TypeError`.
+- **`IntVar`** (immutable): `index`, `name`, `min`, `max`. `__index__` returns `index`, so an `IntVar` works wherever an index is accepted. Equality and hash are by `(model identity, index)`. `__repr__` is `IntVar(name, [min, max])`. A `Model` and the `IntVar`s it creates share an internal model id (a process-wide counter); `copy()` and `from_json` get a new id.
+- **`SolveResult`**:
+  - `status`: `"sat"`, `"unsat"`, `"timeout"` or `"unknown"` (lower-case `SolveStatus`).
+  - `values`: `tuple[int, ...]` in model-variable order (built once and cached; immutable, so the result cannot disagree with itself), or `None` without a solution.
+  - `objective`: `int` or `None`.
+  - `is_optimal`: `True` only with an objective, a solution and `stats["interrupted"] == False`; this is the `/api/solve` `optimal` rule.
+  - `stats`: a dict with keys `nodes`, `backtracks`, `solutions_found`, `wall_time_ms`, `propagation_calls` and `interrupted`.
+  - `result[x]` (an `IntVar` or an index) gives the value. Without a solution it raises `LookupError`; an index out of range raises `IndexError`.
+  - `as_dict() -> dict[str, int]` maps variable names to values (a later duplicate name wins). `__repr__` shows the status and objective.
+- **`AllSolutions`**:
+  - `solutions` (`tuple[tuple[int, ...], ...]`, built once and cached); `__len__`, `__iter__` and `__getitem__` over it (a slice gives a tuple, an out-of-range index of any size `IndexError`, a `bool` `TypeError`).
+  - `stats["solutions_found"]` is the solver's count, so it is `max_solutions + 1` when `truncated`.
+  - `status` and `stats` as above.
+  - `truncated`: `max_solutions` was reached. The binding asks `solve_all_limited` for `max` and keeps the first `max` of the `max + 1` returned.
+  - `complete`: `not truncated and not stats["interrupted"]`, i.e. the list is every solution.
+- **Exceptions**: `YanjuError(Exception)` is the base. `BridgeError` maps to:
+
+  | `BridgeError` | Python exception | Notes |
+  |---|---|---|
+  | `InvalidModel` | `InvalidModelError(YanjuError, ValueError)` | |
+  | `UnsupportedFeature` | `UnsupportedFeatureError(YanjuError)` | attributes `constraint`, `backend` |
+  | `ResourceLimit` | `ResourceLimitError(YanjuError)` | |
+  | `Unavailable` | `UnavailableError(YanjuError)` | |
+  | everything else (`FfiPanic`, `WorkerLimit`, `NotReady`, `BridgeTimeout`, `JvmNotFound`, `GecodeVersionMismatch`) | `SolverError(YanjuError)` | |
+
+  The message is the `BridgeError` display string. A panic in the solver raises `SolverError` and never aborts the interpreter.
+
+**Solving, GIL and Ctrl-C**:
+- `solve*` validate and check limits, clone the `CpModel` and build a `NativeBackend` (with `with_limits`) while holding the GIL. Errors are raised before any thread starts.
+- The search then runs on a scoped worker thread with a fresh cancel flag (`set_cancel_flag`). The calling thread releases the GIL and waits on the result with a timeout of about 50 ms. Between waits it briefly takes the GIL and calls `check_signals()`.
+- If a signal handler raises (for example `KeyboardInterrupt` from Ctrl-C), the binding sets the cancel flag, joins the worker (the search stops within one propagator revision) and re-raises that exception. So Ctrl-C stops a long solve, and other Python threads run while it searches.
+- A worker panic is caught and raised as `SolverError`.
+- `time_limit_ms` and `node_limit` go into `SolveConfig` unchanged. A time limit gives status `"timeout"` and a node limit gives `"unknown"`, as in Feature 1.
+- No trace and no solution callbacks in v1. **Planned**: a pull-style solution iterator (the solver runs on a worker and solutions go through a bounded channel), and tracing to a `.cptrace` file.
+- Only the native backend: the published wheel builds no bridge features. **Planned**: `backend=` once a wheel can carry Gecode/JVM support.
+
+**Edge cases**:
+- Empty model (no variables): `solve()` gives `"sat"` with `values == []`, and `solve_all()` gives exactly one empty solution.
+- `Model.from_json` with malformed JSON, a missing required field or a wrong type raises `InvalidModelError`. Unknown fields are ignored and `objective` may be absent, as in `CpModel`'s serde layout. An unknown constraint kind passes `from_json` and raises `UnsupportedFeatureError` at `validate`/`solve`.
+- Index and bound conversion: a Python int outside `i64` raises `OverflowError`; an index outside `u32` raises `OverflowError`.
+- `time_limit_ms=0` gives `"timeout"` (the solver stops at its first clock read), as `SolveConfig` does.
+- Solving the same `Model` from several Python threads at once is allowed: each solve works on its own clone.
+
+**Planned: `yanju-mining` Python package** (separate distribution, LGPL-2.1-or-later):
+- **Why separate:** `yanju-mining` is LGPL (port of OscaR-ML, see `docs/dev/licensing.md`). Exposing it does not need the original authors' consent, since the LGPL already allows modification and redistribution; changing its licence would. A separate package keeps the `yanju` wheel purely MIT OR Apache-2.0, so users who cannot take LGPL dependencies just skip it.
+- **Layout:**
+  - `bindings/python-mining/`: crate `yanju-mining-py` (licence LGPL-2.1-or-later, `publish = false`), PyPI project `yanju-mining`, import package `yanju_mining`.
+  - It depends on `yanju-mining` and the core crates, and on the `yanju` Python package for shared types where needed. The `yanju-py` crate still never depends on `yanju-mining`, and the CI check stays.
+- **Scope (v1):** the one-call API of `yanju_mining::api`:
+  - `FimMiner` (frequent / closed itemsets);
+  - `DiscriminativeMiner`;
+  - `SpmMiner` (PPIC / PPDC / PPmixed / PPICt with time options);
+  - `EpisodeMiner`;
+  - `mine_file(_as)` with format detection.
+
+  Each takes in-memory data (lists of transactions, sequences or events) or a file path, and returns patterns with supports and `MiningStats`. Limits and Ctrl-C follow the `yanju-py` rules: the GIL is released and a cancel flag stops the run. Optimal decision trees and pattern variables come later.
+- **Licence compliance in the wheel and sdist:**
+  - ship the LGPL text, `crates/yanju-mining/NOTICE` and the MIT/Apache texts of the statically linked core crates;
+  - set the licence metadata to `LGPL-2.1-or-later AND (MIT OR Apache-2.0)`;
+  - the sdist and the public repository provide the complete buildable source, which satisfies the LGPL relinking condition for statically linked Rust code.
+- **Release:** its own tag prefix (`py-mining-v*`), the same TestPyPI and PyPI flow as `yanju`.
+- Tracked as GitHub issue #43.
+
+**Packaging and CI**:
+- Local build: `cd bindings/python && maturin develop` (in a virtualenv), then `pytest`.
+- CI job `python` (in `ci.yml`): Python 3.10 and 3.13 on Linux, plus macOS on 3.13. It builds with `maturin develop`, runs `pytest bindings/python/tests`, and checks that `cargo tree -p yanju-py -e normal` has no `yanju-mining`.
+- The `msrv` job builds the crate too, so the chosen PyO3 version must support Rust 1.85.
+- Release workflow `.github/workflows/python-wheels.yml`, triggered by a tag `py-v*` or by hand:
+  - `PyO3/maturin-action` builds abi3 wheels for manylinux x86_64/aarch64, macOS x86_64/arm64 and Windows x86_64, plus an sdist.
+  - It runs the test suite on the built wheels (every built platform that a GitHub runner can execute) and publishes with Trusted Publishing (OIDC, no token): a manual run publishes to TestPyPI only (even when started on a tag), a pushed `py-v<version>` tag to PyPI only, after checking that the tag equals the package version. Third-party actions are pinned by commit SHA.
+  - The PyPI project and trusted publisher are configured by the user; until then the workflow builds and uploads artifacts only. TestPyPI comes first.
+- The PyPI name `yanju` is to be confirmed as available by the user.
+
+**Testing** (pytest, `bindings/python/tests/`): every typed helper, checked against its expected `ConstraintSpec` (through `to_json`) and against a brute-force Python enumeration on small domains. Also tested:
+- n-queens (6: 4 solutions, 8: 92) through `solve_all`;
+- a known minimization and maximization optimum;
+- an unsatisfiable model;
+- node and time limits;
+- the error mapping for every reachable `BridgeError`;
+- `limits` handling;
+- the JSON round trip, and parity with the `crates/yanju-web` example models;
+- `max_solutions` truncation;
+- foreign `IntVar`s;
+- the GIL being released during a solve (another Python thread makes progress);
+- `KeyboardInterrupt` through `_thread.interrupt_main()` during a long solve: it is raised within 2 s and the model can be solved again afterwards.
 
 ---
 
@@ -783,11 +936,15 @@ SolveResult {
 
 **Benchmarks (`criterion`)**: `bench_core` (domain operation throughput, trailing push/pop and first touch), `bench_propagators` (n-queens first solution at n = 20 and all solutions at n = 10, per fix-point algorithm), `bench_search` (heuristics, restarts), `bench_hard` (yanju-search: hard instances; yanju-apps: VRPTW), `bench_apps` (scheduling, CVRP exact and LNS). CI compiles them (`cargo bench --workspace --no-run`). **Planned**: a verified portfolio-speedup benchmark (1/4/8 threads).
 
+**Python bindings**: pytest suite in `bindings/python/tests/` (Feature 11), run by the `python` CI job; not part of `cargo test`.
+
 **Trace correctness**: record → replay from each snapshot → same solution; `.cptrace` v1/v2 roundtrip, truncation and corruption tests; `yanju-web` catch-up boundary tests (0 duplicates, 0 gaps).
 
 ---
 
 ## Deployment
+
+**Python package**: `pip install yanju` once published (Feature 11); from source: `cd bindings/python && maturin develop`.
 
 **Library crates**: built from source (workspace version 0.1.0, versioned together). **Planned**: publishing to crates.io (`yanju-core`, `yanju-propagators`, `yanju-search`, `yanju-apps`, `yanju-trace`, `yanju-extensions`, and the others once their APIs settle).
 
@@ -795,7 +952,7 @@ SolveResult {
 
 **Local dev**: `cargo run -p yanju-web` serves the API and the embedded UI. **Planned**: the `web/` frontend with `npm run dev`.
 
-**CI (GitHub Actions)** (`.github/workflows/ci.yml`, on pushes to `main` and `dev` and on pull requests to `main`): `test` (stable: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo build --workspace`, `cargo test --workspace`); `msrv` (Rust 1.85: build + test); `proptest` (`proptest_state` with `PROPTEST_CASES=1000`); `bench-check` (`cargo bench --workspace --no-run`); `bridges-check` (`cargo check` of `yanju-bridges` with `jvm-bridge` and with `gecode-bridge`); `bridges-solvers` (Temurin 21 + `libgecode-dev`, real-solver bridge tests with `--include-ignored`). **Planned**: frontend build + type-check (with the planned React frontend), a nightly job (benchmark runs and bridge smoke tests).
+**CI (GitHub Actions)** (`.github/workflows/ci.yml`, on pushes to `main` and `dev` and on pull requests to `main`): `test` (stable: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo build --workspace`, `cargo test --workspace`); `msrv` (Rust 1.85: build + test); `proptest` (`proptest_state` with `PROPTEST_CASES=1000`); `bench-check` (`cargo bench --workspace --no-run`); `bridges-check` (`cargo check` of `yanju-bridges` with `jvm-bridge` and with `gecode-bridge`); `bridges-solvers` (Temurin 21 + `libgecode-dev`, real-solver bridge tests with `--include-ignored`); `python` (maturin build + pytest on CPython 3.10/3.13, no `yanju-mining` in `yanju-py`'s dependency tree). Release: `python-wheels.yml` (tag `py-v*`): abi3 wheels + sdist, PyPI Trusted Publishing. **Planned**: frontend build + type-check (with the planned React frontend), a nightly job (benchmark runs and bridge smoke tests).
 
 **Deployment target**: local / lab server only (v1). Public deployment requires sandboxing (open question 6).
 
@@ -860,4 +1017,5 @@ SolveResult {
 | Project name | YAnJu CP Solver (*Yet ANother JUstified*) | Crates `yanju-*`, repository not renamed yet; no `-rs` suffix (Rust API guidelines) |
 | Role of bridges | Reference and baseline backends + differential oracle | They carry no trace and cover the 28 `CpModel` kinds; the native solver is the product |
 | OscaR-ML port | New `yanju-mining` crate, LGPL-2.1-or-later; generic primitives (`RevWords`, `RevSparseSet`, manual node API, `solve_all_with`, `ReversibleSparseBitSet`, `StaticOrder`, AND/OR driver) in the MIT/Apache crates (user decision) | Mining globals are stateful incremental propagators; the CPMpy port showed they need engine-level support. Keeping the licence boundary at the crate keeps the rest permissive |
+| Python bindings (2026-12-18) | `yanju-py` in this repository (`bindings/python/`), PyO3 over `CpModel` + `NativeBackend`, abi3 wheels on PyPI; Julia later through a C ABI (`yanju-capi` + `ccall`) | One repo: crates are not on crates.io and IR changes must land with their binding. `CpModel` already has validation, limits and JSON, so the binding stays thin and models are portable to the web UI. PyO3 rather than a C layer: native exceptions and classes, GIL release |
 | Snapshot budget overflow | Configurable budget; warn and spill to disk up to a cap, then evict | Skipping loses replay points silently |

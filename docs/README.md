@@ -11,6 +11,7 @@
 | [user/pattern-mining.md](user/pattern-mining.md) | `yanju-mining`: itemset, sequence and episode mining, pattern variables, decision trees, the one-call API, data formats |
 | [user/web-ui.md](user/web-ui.md) | `yanju-web`: launching, HTTP API, the JSON `CpModel` format, the browser UI, trace streaming |
 | [user/bridges.md](user/bridges.md) | `yanju-bridges`: the native backend and the MaxiCP, OscaR and Gecode bridges |
+| [user/python.md](user/python.md) | `yanju-py`: the `yanju` Python package, models, solving, limits, errors, Ctrl-C, building from source |
 | [user/tracing.md](user/tracing.md) | `yanju-trace`: trace events, `.cptrace` files, snapshots, replay |
 
 ## Developer guides

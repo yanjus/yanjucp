@@ -1,0 +1,24 @@
+[package]
+name = "yanju-py"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+description = "Python bindings of the YAnJu CP solver (native backend)"
+publish = false
+
+[lib]
+name = "_yanju"
+crate-type = ["cdylib"]
+test = false
+bench = false
+doctest = false
+
+[dependencies]
+# Default features only: no JVM, no Gecode. Never depend on yanju-mining (LGPL).
+yanju-bridges.workspace = true
+yanju-core.workspace = true
+serde_json.workspace = true
+pyo3.workspace = true
