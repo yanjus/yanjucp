@@ -36,7 +36,7 @@ cargo run --release -p yanju-mining --example mine -- fim crates/yanju-mining/te
 
 | Crate | Example | What it does |
 |-------|---------|--------------|
-| yanju-apps | `n_queens [N]` | N-queens with `AllDifferent`, `WeightedSum`, `Ac2001`, `FirstFail` |
+| yanju-apps | `n_queens [N]` | N-queens with `AllDifferent`, `WeightedSum`, `VarFifoStamped`, `FirstFail` |
 | yanju-apps | `vrp` | 2-vehicle CVRPTW, exact and LNS |
 | yanju-apps | `tsptw_seqvar FILE [ci\|ff\|root] [TIME_LIMIT_S]` | TSPTW on a `SeqVar` (Dumas instances) |
 | yanju-apps | `darp_seqvar FILE [TIME_LIMIT_S] [maxicp] [scaled-capacity]` | dial-a-ride on `SeqVar`s (Cordeau instances) |

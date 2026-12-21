@@ -33,8 +33,9 @@ impl Loaded {
         backend: Backend,
         limits: &ModelLimits,
     ) -> Result<Self, BridgeError> {
-        model.check_limits(limits)?;
+        model.check_limits_lowered(limits)?;
         backend.validate_model(model)?;
+        let model = &*model.lower_binary();
         let h = model.search.heuristic.as_deref().unwrap_or("InputOrder");
         Ok(Loaded {
             text: textproto::encode_model(model, h)?.into(),
@@ -82,5 +83,57 @@ pub(crate) trait ShimCall {
         let all = std::mem::take(&mut d.solutions);
         d.solutions.extend(all.last().cloned());
         Ok((all, d.into_result(None, ms)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pred(w: i64) -> CpModel {
+        let j = format!(
+            r#"{{"vars":[{{"name":"x","min":0,"max":{w}}},{{"name":"y","min":0,"max":{w}}}],
+            "constraints":[{{"kind":"BinaryPredicate","vars":[0,1],"params":[0,1,0]}}],
+            "search":{{"branching":[]}}}}"#
+        );
+        serde_json::from_str(&j).unwrap()
+    }
+
+    /// 2^26 hull pairs pass `max_binary_pairs` but not the table limits.
+    #[test]
+    fn predicate_lowering_is_charged_before_it_is_built() {
+        let m = pred(8191);
+        let lim = ModelLimits::default();
+        assert!(m.check_limits(&lim).is_ok(), "native path: pairs only");
+        assert!(matches!(
+            Loaded::encode(&m, Backend::Gecode, &lim),
+            Err(BridgeError::ResourceLimit(_))
+        ));
+        assert!(matches!(
+            m.check_limits_lowered(&lim),
+            Err(BridgeError::ResourceLimit(_))
+        ));
+    }
+
+    /// Entries are charged at 2 per tuple, tuples at 1.
+    #[test]
+    fn predicate_lowering_boundaries() {
+        let m = pred(3); // 16 pairs
+        let at = |t, e| ModelLimits {
+            max_table_tuples: t,
+            max_constraint_entries: e,
+            ..ModelLimits::default()
+        };
+        assert!(m.check_limits_lowered(&at(16, 34)).is_ok());
+        assert!(m.check_limits_lowered(&at(15, 34)).is_err());
+        assert!(m.check_limits_lowered(&at(16, 33)).is_err());
+    }
+
+    #[test]
+    fn small_predicate_still_lowers() {
+        let l = Loaded::encode(&pred(3), Backend::Gecode, &ModelLimits::default()).unwrap();
+        assert_eq!(l.n_vars, 2);
+        let low = pred(3);
+        assert_eq!(low.lower_binary().constraints[0].params.len(), 2 * 12);
     }
 }

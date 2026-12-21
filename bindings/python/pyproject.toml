@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "YAnJu constraint programming solver: Python bindings (native backend)"
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "John O. R. Aoga", email = "john.aoga@uclouvain.be" }]
 keywords = ["constraint programming", "solver", "CP", "optimization"]

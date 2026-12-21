@@ -1331,4 +1331,5 @@ async fn kinds_match_native_capabilities() {
         v["consistency"],
         json!(yanju_bridges::model::KNOWN_CONSISTENCY)
     );
+    assert_eq!(v["engines"], json!(yanju_bridges::model::KNOWN_ENGINES));
 }

@@ -11,6 +11,7 @@ __version__: str
 KINDS: tuple[str, ...]
 HEURISTICS: tuple[str, ...]
 CONSISTENCIES: tuple[str, ...]
+ENGINES: tuple[str, ...]
 
 _Var = Union["IntVar", SupportsIndex]
 _Limits = Union[None, Literal["unlimited"], dict[str, int]]
@@ -90,6 +91,7 @@ class Model:
         self,
         heuristic: Optional[str] = None,
         consistency: Optional[str] = None,
+        engine: Optional[str] = None,
         branching: Optional[Iterable[_Var]] = None,
     ) -> None: ...
     @property

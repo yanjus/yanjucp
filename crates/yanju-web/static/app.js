@@ -266,7 +266,7 @@ function renderResults(j) {
 }
 
 // ---------------------------------------------------------------- builder (7b)
-let KINDS = { kinds: [], heuristics: [], consistency: [] };
+let KINDS = { kinds: [], heuristics: [], consistency: [], engines: [] };
 const B = { vars: [], cons: [], objMode: "none", objVar: 0, heur: "", cons2: "", branching: [] };
 const draft = { kind: "", vars: [], params: [], raw: "", editing: null };
 let readParams = () => [];
@@ -435,6 +435,7 @@ $("b-gen").addEventListener("click", () => {
     search: { branching: B.branching.slice(), heuristic: $("bs-heur").value || null },
   };
   if ($("bs-cons").value) model.search.consistency = $("bs-cons").value;
+  if ($("bs-eng").value) model.search.engine = $("bs-eng").value;
   if (src.value.trim() && !confirm("Replace the editor contents with the generated JSON?")) return;
   setSource(fmtModel(model));
   msg.textContent = "Generated into the editor (one-way).";
@@ -448,7 +449,8 @@ async function loadKinds() {
   fillSelect($("bc-kind"), KINDS.kinds.map((k) => [k.kind, k.kind]));
   draft.kind = $("bc-kind").value;
   fillSelect($("bs-heur"), [["", "(default)"], ...KINDS.heuristics.map((h) => [h, h])]);
-  fillSelect($("bs-cons"), [["", "(default: AC3)"], ...KINDS.consistency.map((h) => [h, h])]);
+  fillSelect($("bs-cons"), [["", "(default: AC2001)"], ...KINDS.consistency.map((h) => [h, h])]);
+  fillSelect($("bs-eng"), [["", "(default: Queue)"], ...KINDS.engines.map((h) => [h, h])]);
   renderVars();
 }
 

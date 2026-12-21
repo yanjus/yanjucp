@@ -125,6 +125,20 @@ pub fn holds(c: &ConstraintSpec, x: &[i64]) -> bool {
         "Or" => v.iter().all(|&b| bool01(b)) && v.contains(&1),
         "IsOr" => v.iter().all(|&b| bool01(b)) && (v[0] == 1) == v[1..].contains(&1),
         "NegativeTable" => !p.chunks(n).any(|t| t == v.as_slice()),
+        "BinaryTable" | "BinaryNegativeTable" => {
+            p[1..].chunks(2).any(|t| t == [v[0], v[1]]) == (c.kind == "BinaryTable")
+        }
+        "BinaryPredicate" => {
+            let (a, b, k) = (i128::from(v[0]), i128::from(v[1]), i128::from(p[2]));
+            match p[1] {
+                0 => a == b + k,
+                1 => a != b + k,
+                2 => a < b + k,
+                3 => a <= b + k,
+                4 => (a - b).abs() == k,
+                _ => (a - b).abs() != k,
+            }
+        }
         "Element2D" => {
             let (rows, cols) = (p[0], p[1]);
             (0..rows).contains(&v[0])
@@ -401,6 +415,18 @@ pub fn random_model(rng: &mut Rng, kinds: &[&str]) -> CpModel {
             "NegativeTable" => (0..k * rng.below(5) as usize)
                 .map(|_| rng.range(-2, 3))
                 .collect(),
+            "BinaryTable" | "BinaryNegativeTable" => {
+                scope.truncate(2);
+                let mut p = vec![rng.range(0, 4)];
+                for _ in 0..rng.below(5) {
+                    p.extend([rng.range(-2, 5), rng.range(-2, 5)]);
+                }
+                p
+            }
+            "BinaryPredicate" => {
+                scope.truncate(2);
+                vec![rng.range(0, 4), rng.range(0, 5), rng.range(-3, 3)]
+            }
             "Regular" => {
                 let q = 1 + rng.below(3) as i64;
                 let mut p = vec![q, rng.below(q as u64) as i64];
@@ -549,6 +575,9 @@ pub const NEW_KINDS: &[&str] = &[
     "Inverse",
     "Regular",
     "BinPacking",
+    "BinaryTable",
+    "BinaryNegativeTable",
+    "BinaryPredicate",
     "Disjunctive",
 ];
 
@@ -984,7 +1013,13 @@ mod tests {
             .collect();
         println!("sat/unsat: {}", report.join(", "));
         // These are never infeasible alone with the generator's domains.
-        let always = ["AllDifferent", "Circuit", "NotEqual", "NegativeTable"];
+        let always = [
+            "AllDifferent",
+            "Circuit",
+            "NotEqual",
+            "NegativeTable",
+            "BinaryNegativeTable",
+        ];
         for (k, &(sat, unsat)) in seen.iter().enumerate() {
             let need_unsat = usize::from(!always.contains(&kinds[k]));
             assert!(

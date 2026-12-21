@@ -66,7 +66,7 @@ the type that implements them; full references are in
 | `Unary` | Vilím's rules (overload, detectable precedences, edge finding, not-first / not-last) over task intervals |
 | `BinPacking` | Shaw, CP 2004, without knapsack reasoning |
 | `LexLeq` | Frisch, Hnich, Kiziltan, Miguel, Walsh, CP 2002 |
-| `Ac3`, `Ac2001`, `Ac4`, `Ac6` | Mackworth 1977; Bessière, Régin, Yap, Zhang 2005; Mohr, Henderson 1986; Bessière 1994, adapted to whole propagators |
+| `PropFifo`, `VarFifoStamped`, `PropCounterLifo`, `PropCyclicSweep` (engines); `BinaryAc` | Mackworth 1977; Bessière, Régin, Yap, Zhang 2005; Mohr, Henderson 1986; Bessière 1994; the engines are adapted to whole propagators, `BinaryAc` is the textbook form |
 | `QueueFixPoint` | the propagation queue of MiniCP / MaxiCP and OscaR |
 | `SeqVar` and the `seqvar` constraints and heuristics | MaxiCP's `CPSeqVar` and its sequence constraints ([design/seqvar.md](design/seqvar.md)) |
 | `StaticOrder`, `and_or_search` | OscaR's `binaryStatic` and decision-tree AND/OR search |

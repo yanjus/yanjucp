@@ -275,6 +275,24 @@ CASES = {
             for b in range(2)
         ),
     ),
+    "binary_table": (
+        [(0, 2)] * 2,
+        lambda m, x: m.binary_table(x[0], x[1], [(0, 1), (1, 2), (2, 0)], algo="AC4"),
+        ("BinaryTable", [0, 1], [2, 0, 1, 1, 2, 2, 0]),
+        lambda v: tuple(v) in {(0, 1), (1, 2), (2, 0)},
+    ),
+    "binary_negative_table": (
+        [(0, 2)] * 2,
+        lambda m, x: m.binary_negative_table(x[0], x[1], [(0, 1), (1, 2)]),
+        ("BinaryNegativeTable", [0, 1], [0, 0, 1, 1, 2]),
+        lambda v: tuple(v) not in {(0, 1), (1, 2)},
+    ),
+    "binary_predicate": (
+        [(0, 3)] * 2,
+        lambda m, x: m.binary_predicate(x[0], x[1], "|-|!=", 1),
+        ("BinaryPredicate", [0, 1], [0, 5, 1]),
+        lambda v: abs(v[0] - v[1]) != 1,
+    ),
 }
 
 
@@ -285,9 +303,10 @@ def test_cases_cover_every_helper_name():
         "less_or_equal", "equal", "not_equal", "absolute", "mul", "maximum",
         "minimum", "is_equal", "is_less_or_equal", "is_equal_var",
         "is_less_or_equal_var", "or_", "is_or", "element_2d", "lex_leq",
-        "inverse", "regular", "bin_packing",
+        "inverse", "regular", "bin_packing", "binary_table",
+        "binary_negative_table", "binary_predicate",
     }  # fmt: skip
-    assert len(helpers) == 28
+    assert len(helpers) == 31
     for h in helpers:
         assert callable(getattr(Model, h)), h
         assert any(c.startswith(h) for c in CASES), h

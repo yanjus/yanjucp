@@ -81,7 +81,9 @@ impl Backend {
     /// The remaining kinds (relations, `Absolute`, `Mul`, `Maximum` /
     /// `Minimum`, reified relations, `Or` / `IsOr`, `NegativeTable`,
     /// `Element2D`, `LexLeq`, `Inverse`, `Regular`, `BinPacking`) maps to each
-    /// solver's own constraint where one exists and is sound; the per-kind
+    /// solver's own constraint where one exists and is sound; the three binary
+    /// relation kinds are lowered to `Table` / `NegativeTable` first
+    /// ([`CpModel::lower_binary`]); the per-kind
     /// translation is listed at the top of each glue. `Regular` is a table
     /// decomposition over state variables in the three external solvers; the
     /// OscaR glue also decomposes `Maximum` / `Minimum` and small `Mul`
@@ -174,6 +176,9 @@ pub const ALL_KINDS: &[&str] = &[
     "Inverse",
     "Regular",
     "BinPacking",
+    "BinaryTable",
+    "BinaryNegativeTable",
+    "BinaryPredicate",
 ];
 
 /// MaxiCP interval variables live in `[0, MAXICP_HORIZON]`

@@ -19,7 +19,9 @@ use yanju_core::{
     domain::Domain, solver::Solver, state::TrailingStateManager, variables::PropId,
     ConsistencyAlgorithm,
 };
-use yanju_propagators::{Ac2001, Ac3, Ac4, Ac6, AllDifferent, WeightedSum};
+use yanju_propagators::{
+    AllDifferent, PropCounterLifo, PropCyclicSweep, PropFifo, VarFifoStamped, WeightedSum,
+};
 
 type Setup = Box<dyn FnOnce(&mut Solver<TrailingStateManager>)>;
 
@@ -67,10 +69,10 @@ type Variant = (&'static str, fn() -> Option<Setup>);
 
 fn variants() -> Vec<Variant> {
     vec![
-        ("ac3", || setup_of(Ac3::new())),
-        ("ac4", || setup_of(Ac4::new())),
-        ("ac6", || setup_of(Ac6::new())),
-        ("ac2001", || setup_of(Ac2001::new())),
+        ("prop_fifo", || setup_of(PropFifo::new())),
+        ("prop_counter_lifo", || setup_of(PropCounterLifo::new())),
+        ("prop_cyclic_sweep", || setup_of(PropCyclicSweep::new())),
+        ("var_fifo_stamped", || setup_of(VarFifoStamped::new())),
         ("queue_fixpoint", || None),
     ]
 }

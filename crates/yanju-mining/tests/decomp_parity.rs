@@ -18,14 +18,14 @@ use yanju_core::{
 use yanju_mining::data::{SequenceDb, TransactionDb};
 use yanju_mining::decomp::{post_std_itemset, post_std_sequence, StdItemsetOptions};
 use yanju_mining::{fim, spm};
-use yanju_propagators::Ac3;
+use yanju_propagators::PropFifo;
 mod common;
 use common::oracle::cover;
 
 fn solver<S: StateManager + Default>(ac3: bool) -> Solver<S> {
     let mut s = Solver::<S>::new();
     if ac3 {
-        s.add_property(Ac3::<S>::new());
+        s.add_property(PropFifo::<S>::new());
     }
     s
 }

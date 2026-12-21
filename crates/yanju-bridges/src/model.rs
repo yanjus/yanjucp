@@ -34,10 +34,14 @@ pub struct ObjectiveSpec {
 pub struct SearchSpec {
     pub branching: Vec<u32>,
     pub heuristic: Option<String>,
-    /// Consistency algorithm (honoured by the native backend only): one of
-    /// [`KNOWN_CONSISTENCY`]; `None` means `AC3`. Optional in JSON.
+    /// Default `AcAlgo` of the binary relation kinds (native backend only):
+    /// one of [`KNOWN_CONSISTENCY`]; `None` means `AC2001`. Optional in JSON.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consistency: Option<String>,
+    /// Propagation engine (native backend only): one of [`KNOWN_ENGINES`];
+    /// `None` means `Queue`. Optional in JSON.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +79,9 @@ pub struct ModelLimits {
     /// `min(sum of scope domain widths, width of the scope's value span)`.
     /// The default of 2^20 is about 32 MiB.
     pub max_gac_alldiff_values: u128,
+    /// Max `Σ |hull(x)| · |hull(y)|` over the binary relation kinds
+    /// (`BinaryTable`, `BinaryNegativeTable`, `BinaryPredicate`).
+    pub max_binary_pairs: u128,
 }
 
 impl Default for ModelLimits {
@@ -86,6 +93,7 @@ impl Default for ModelLimits {
             max_table_tuples: 1_000_000,
             max_constraint_entries: 4_000_000,
             max_gac_alldiff_values: 1 << 20,
+            max_binary_pairs: 1 << 26,
         }
     }
 }
@@ -99,6 +107,7 @@ impl ModelLimits {
         max_table_tuples: usize::MAX,
         max_constraint_entries: usize::MAX,
         max_gac_alldiff_values: u128::MAX,
+        max_binary_pairs: u128::MAX,
     };
 }
 
@@ -123,8 +132,24 @@ pub const KNOWN_HEURISTICS: &[&str] = &[
 ];
 
 /// Consistency algorithm names accepted in `SearchSpec::consistency`
-/// (case-insensitive, `-`/`_` ignored: `"AC-3"` == `"ac3"`).
+/// (case-insensitive, `-`/`_` ignored: `"AC-3"` == `"ac3"`). `AC2001` is the
+/// default.
 pub const KNOWN_CONSISTENCY: &[&str] = &["AC3", "AC4", "AC6", "AC2001"];
+
+/// Engine names accepted in `SearchSpec::engine` (normalised like the
+/// consistency names, so `"prop-fifo"` == `"PropFifo"`). `Queue` is the default.
+pub const KNOWN_ENGINES: &[&str] = &[
+    "Queue",
+    "Simple",
+    "Event",
+    "PropFifo",
+    "VarFifoStamped",
+    "PropCounterLifo",
+    "PropCyclicSweep",
+];
+
+/// The binary relation kinds (`vars = [x, y]`, `params[0]` = algorithm code).
+pub const BINARY_KINDS: [&str; 3] = ["BinaryTable", "BinaryNegativeTable", "BinaryPredicate"];
 
 /// Canonical (upper-case, no separators) form of a consistency name.
 pub fn normalize_consistency(s: &str) -> String {
@@ -132,6 +157,15 @@ pub fn normalize_consistency(s: &str) -> String {
         .filter(|c| *c != '-' && *c != '_')
         .flat_map(char::to_uppercase)
         .collect()
+}
+
+/// The entry of [`KNOWN_ENGINES`] named `s` (case-insensitive, `-`/`_` ignored).
+pub fn engine_name(s: &str) -> Option<&'static str> {
+    let n = normalize_consistency(s);
+    KNOWN_ENGINES
+        .iter()
+        .copied()
+        .find(|e| normalize_consistency(e) == n)
 }
 
 impl CpModel {
@@ -148,9 +182,90 @@ impl CpModel {
         sum.min(domain_width(lo, hi))
     }
 
+    /// `|hull(x)| · |hull(y)|` of a binary constraint (0 if malformed: indices
+    /// past `vars` or not two variables; `validate` reports them).
+    fn hull_pairs(&self, c: &ConstraintSpec) -> u128 {
+        match c
+            .vars
+            .iter()
+            .map(|&i| self.vars.get(i as usize))
+            .collect::<Vec<_>>()[..]
+        {
+            [Some(x), Some(y)] => {
+                domain_width(x.min, x.max).saturating_mul(domain_width(y.min, y.max))
+            }
+            _ => 0,
+        }
+    }
+
+    /// The model with the binary relation kinds rewritten for the external
+    /// bridges, which have none of them: `BinaryTable` becomes `Table`,
+    /// `BinaryNegativeTable` `NegativeTable`, `BinaryPredicate` a `Table` of
+    /// the pairs of the two variables' hulls that satisfy it. Borrowed when
+    /// the model has none. Call after `validate` and `check_limits_lowered`
+    /// (which bounds the size of the tables).
+    pub fn lower_binary(&self) -> std::borrow::Cow<'_, CpModel> {
+        use std::borrow::Cow;
+        if !self
+            .constraints
+            .iter()
+            .any(|c| BINARY_KINDS.contains(&c.kind.as_str()))
+        {
+            return Cow::Borrowed(self);
+        }
+        let mut m = self.clone();
+        for c in &mut m.constraints {
+            match c.kind.as_str() {
+                "BinaryTable" | "BinaryNegativeTable" => {
+                    c.kind = c.kind[6..].to_string();
+                    c.params.remove(0);
+                }
+                "BinaryPredicate" => {
+                    let (op, k) = (c.params[1], i128::from(c.params[2]));
+                    let (x, y) = (
+                        &self.vars[c.vars[0] as usize],
+                        &self.vars[c.vars[1] as usize],
+                    );
+                    let mut t = Vec::new();
+                    for a in x.min..=x.max {
+                        for b in y.min..=y.max {
+                            let (a, b) = (i128::from(a), i128::from(b));
+                            let ok = match op {
+                                0 => a == b + k,
+                                1 => a != b + k,
+                                2 => a < b + k,
+                                3 => a <= b + k,
+                                4 => (a - b).abs() == k,
+                                _ => (a - b).abs() != k,
+                            };
+                            if ok {
+                                t.extend([a as i64, b as i64]);
+                            }
+                        }
+                    }
+                    c.kind = "Table".into();
+                    c.params = t;
+                }
+                _ => {}
+            }
+        }
+        Cow::Owned(m)
+    }
+
     /// Check the model against `limits` (cheap, no allocation); run it before
     /// building a solver.
     pub fn check_limits(&self, limits: &ModelLimits) -> Result<(), BridgeError> {
+        self.check_limits_for(limits, false)
+    }
+
+    /// [`check_limits`](Self::check_limits) for the external bridges: also
+    /// charges each `BinaryPredicate` its hull product as table tuples (2
+    /// entries each), the most [`lower_binary`](Self::lower_binary) can build.
+    pub fn check_limits_lowered(&self, limits: &ModelLimits) -> Result<(), BridgeError> {
+        self.check_limits_for(limits, true)
+    }
+
+    fn check_limits_for(&self, limits: &ModelLimits, lowered: bool) -> Result<(), BridgeError> {
         let over = |m: String| Err(BridgeError::ResourceLimit(m));
         if self.vars.len() > limits.max_vars {
             return over(format!(
@@ -180,8 +295,17 @@ impl CpModel {
                 limits.max_total_domain_bits
             ));
         }
-        let (mut tuples, mut entries, mut gac) = (0usize, 0usize, 0u128);
+        let (mut tuples, mut entries, mut gac, mut pairs) = (0usize, 0usize, 0u128, 0u128);
         for c in &self.constraints {
+            if BINARY_KINDS.contains(&c.kind.as_str()) {
+                let p = self.hull_pairs(c);
+                pairs = pairs.saturating_add(p);
+                if lowered && c.kind == "BinaryPredicate" {
+                    let p = usize::try_from(p).unwrap_or(usize::MAX);
+                    tuples = tuples.saturating_add(p);
+                    entries = entries.saturating_add(p.saturating_mul(2));
+                }
+            }
             if c.kind == "AllDifferent" && c.params.first() == Some(&1) {
                 gac = gac.saturating_add(self.alldiff_value_graph_size(&c.vars));
             }
@@ -195,6 +319,12 @@ impl CpModel {
                 "domain-consistent AllDifferent ([1]) value graphs of {gac} values \
                  (max {}); use value elimination ([] or [0]) for wide domains",
                 limits.max_gac_alldiff_values
+            ));
+        }
+        if pairs > limits.max_binary_pairs {
+            return over(format!(
+                "binary relations over {pairs} hull pairs (max {})",
+                limits.max_binary_pairs
             ));
         }
         if tuples > limits.max_table_tuples {
@@ -252,6 +382,13 @@ impl CpModel {
     /// - `BinPacking`: `[items_1..items_n, loads_1..loads_m]`, `params` = the
     ///   n non-negative sizes, `m >= 1`: item `i` goes to bin `items_i` in
     ///   `0..m`, and `loads_b` is the total size in bin `b`.
+    /// - `BinaryTable`, `BinaryNegativeTable`: 2 distinct vars `[x, y]`,
+    ///   `params` = `[algo, a1, b1, a2, b2, ..]` (odd length): `(x, y)` is
+    ///   (not) one of the pairs. `algo`: 0 = the model default, 1 = AC3, 2 =
+    ///   AC4, 3 = AC6, 4 = AC2001.
+    /// - `BinaryPredicate`: 2 distinct vars, `params` = `[algo, op, k]`, `op`
+    ///   0..=5: `x = y + k`, `x != y + k`, `x < y + k`, `x <= y + k`,
+    ///   `|x - y| = k`, `|x - y| != k`.
     pub fn validate(&self) -> Result<(), BridgeError> {
         let n = self.vars.len();
         let bad = |m: String| Err(BridgeError::InvalidModel(m));
@@ -295,6 +432,14 @@ impl CpModel {
                 return bad(format!(
                     "unknown consistency algorithm `{c}` (known: {})",
                     KNOWN_CONSISTENCY.join(", ")
+                ));
+            }
+        }
+        if let Some(e) = &self.search.engine {
+            if engine_name(e).is_none() {
+                return bad(format!(
+                    "unknown engine `{e}` (known: {})",
+                    KNOWN_ENGINES.join(", ")
                 ));
             }
         }
@@ -389,6 +534,20 @@ fn check_shape(c: &ConstraintSpec) -> Option<&'static str> {
             Some("params must be [rows, cols, rows * cols entries], rows and cols >= 1")
         }
         "LexLeq" | "Inverse" if n % 2 != 0 => Some("needs an even number of vars [xs.., ys..]"),
+        "BinaryTable" | "BinaryNegativeTable" | "BinaryPredicate"
+            if n != 2 || c.vars[0] == c.vars[1] =>
+        {
+            Some("needs exactly 2 distinct vars [x, y]")
+        }
+        "BinaryTable" | "BinaryNegativeTable" if p.len() % 2 == 0 => {
+            Some("params must be [algo, a1, b1, a2, b2, ..]")
+        }
+        "BinaryPredicate" if p.len() != 3 || !(0..=5).contains(&p[1]) => {
+            Some("params must be [algo, op, k] with op in 0..=5")
+        }
+        "BinaryTable" | "BinaryNegativeTable" | "BinaryPredicate" if !(0..=4).contains(&p[0]) => {
+            Some("algo code must be 0 (model default), 1 (AC3), 2 (AC4), 3 (AC6) or 4 (AC2001)")
+        }
         "Regular" => check_automaton(p),
         "BinPacking" if p.len() >= n => Some("needs [items.., loads..] with at least one load"),
         "BinPacking" if p.iter().any(|&s| s < 0) => Some("sizes must be non-negative"),

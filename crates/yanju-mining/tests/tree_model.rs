@@ -13,7 +13,7 @@ use yanju_mining::data::LabeledBinaryDb;
 use yanju_mining::tree::{
     learn_optimal_tree, DTree, DecisionTree, MinLeaf, TreeConfig, ValueOrdering, TIE,
 };
-use yanju_propagators::ac3::Ac3;
+use yanju_propagators::prop_fifo::PropFifo;
 use yanju_search::AndOrConfig;
 
 fn leaf(class: u8, error: usize) -> DecisionTree {
@@ -153,7 +153,7 @@ fn manual_model_and_search_match_learner() {
         ValueOrdering::MinError,
     ] {
         let mut s = Solver::<TrailingStateManager>::new();
-        s.add_property(Ac3::new());
+        s.add_property(PropFifo::new());
         let mut tree = DTree::new(&mut s, &db, 2).unwrap();
         let r = tree.post_default(&mut s, 1, false, heuristic).unwrap();
         assert_ne!(r, PropagResult::Failure);

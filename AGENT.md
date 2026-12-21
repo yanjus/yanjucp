@@ -27,9 +27,9 @@ All nine crates are implemented and tested (`cargo test --workspace` is green; b
   - `push()`/`pop()` must be exact inverses (proptest covers this)
 
 ### Feature 2: Pluggable Propagation (`crates/yanju-propagators`)
-- **Unit tests**: `#[cfg(test)]` modules in `src/ac3.rs`, `src/ac4.rs`, `src/ac6.rs`, `src/ac2001.rs`, `src/constraints.rs`
+- **Unit tests**: `#[cfg(test)]` modules in the engine files (`src/prop_fifo.rs`, `src/var_fifo_stamped.rs`, `src/prop_counter_lifo.rs`, `src/prop_cyclic_sweep.rs`), `src/binary/` (textbook AC-3/4/6/2001), `src/constraints.rs`
 - **Integration tests**: `tests/integration_test.rs`
-- **Stubs**: AC-3/4/6/2001 as `ConsistencyAlgorithm` impls; AllDifferent, Sum, WeightedSum, Circuit, Cumulative, Sequence, Among, GCC as `Propagator` impls
+- **Stubs**: engines `PropFifo`, `VarFifoStamped`, `PropCounterLifo`, `PropCyclicSweep` (inspired by AC-3, AC-2001, AC-4, AC-6) as `ConsistencyAlgorithm` impls; textbook AC-3/4/6/2001 as `BinaryAc` (one binary constraint, `AcAlgo` per constraint); AllDifferent, Sum, WeightedSum, Circuit, Cumulative, Sequence, Among, GCC as `Propagator` impls
 - **Key edge cases**:
   - Idempotency flag (`is_idempotent()`) prevents unbounded re-queuing
   - Constraint posted on already-fixed vars → check at post time, don't queue if satisfied
@@ -161,10 +161,10 @@ cargo fmt --check
 - **`push()`/`pop()` must be exact inverses** — the proptest suite will catch violations
 - **`PropagResult::Failure` vs panic**: `Failure` is a normal propagation outcome, not an error; panics are programming errors only
 - **`is_idempotent()`**: set to `true` only if the propagator truly needs at most one call per fix-point; wrong `true` causes missed propagation
-- **`Propagator::scope()`**: AC-3/2001/4/6 wake propagators by variable. A propagator with a non-empty scope must only modify integer variables listed in its scope (return `&[]` to be woken by, and allowed to touch, everything)
-- **`Propagator::is_stateless()`** (default `false`): `true` lets AC-3/2001/4/6 skip the propagator at fix-point entry when none of its scope vars changed (per-var `VarStamp`). Return `true` ONLY if `propagate` depends solely on the domains of the int vars in a non-empty scope — no internal state, no set/sequence var reads; wrappers must forward it. A wrong `true` causes missed propagation
+- **`Propagator::scope()`**: The yanju-propagators engines wake propagators by variable. A propagator with a non-empty scope must only modify integer variables listed in its scope (return `&[]` to be woken by, and allowed to touch, everything)
+- **`Propagator::is_stateless()`** (default `false`): `true` lets the yanju-propagators engines skip the propagator at fix-point entry when none of its scope vars changed (per-var `VarStamp`). Return `true` ONLY if `propagate` depends solely on the domains of the int vars in a non-empty scope — no internal state, no set/sequence var reads; wrappers must forward it. A wrong `true` causes missed propagation
 
-## Out of v1 scope
+## Out of scope — do NOT implement
 
 - GPU kernel implementation
 - Full MiniZinc compatibility

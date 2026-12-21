@@ -100,7 +100,7 @@ says so and names the paper or report when there is one.
 | Counter-filtered write log, trusted frames by frame token | `yanju_core::queue::QueueFixPoint` | none |
 | Lazy domain bounds | `yanju_core::domain` | none |
 | Stamp-based fix-point entry | `yanju_propagators::sched` | none |
-| Change-stamp residues for opaque propagators | `yanju_propagators::Ac2001` | none (AC-2001: `bessiere05`) |
+| Change-stamp residues for opaque propagators | `yanju_propagators::VarFifoStamped` | none (AC-2001: `bessiere05`) |
 | LNS neighbourhood-size rule, `ConstraintGraph` and `ValueWindow` neighbourhoods | `yanju_search::lns` | none |
 | `PpicSup` (PPIC with a support variable) | `yanju_mining::spm` | extends `aoga16` |
 | Dominance reductions of PPICt embeddings | `yanju_mining::spm::PpicT` | on top of `aoga17` |

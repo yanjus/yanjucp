@@ -151,10 +151,10 @@ fn ac_report(nodes: u64, ms: u64) {
     ];
     let algos = [
         ("SimpleFixPoint", Algo::SimpleFixPoint),
-        ("AC-3", Algo::Ac3),
-        ("AC-4", Algo::Ac4),
-        ("AC-6", Algo::Ac6),
-        ("AC-2001", Algo::Ac2001),
+        ("AC-3", Algo::PropFifo),
+        ("AC-4", Algo::PropCounterLifo),
+        ("AC-6", Algo::PropCyclicSweep),
+        ("AC-2001", Algo::VarFifoStamped),
     ];
     for (cn, build) in &cases {
         for (an, algo) in algos {

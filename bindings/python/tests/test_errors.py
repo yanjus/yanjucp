@@ -217,6 +217,20 @@ def test_other_limit_fields_are_recognised():
         m3.validate(limits={"max_gac_alldiff_values": 1})
 
 
+def test_max_binary_pairs_limit():
+    m = Model()
+    x, y = m.int_vars(2, 0, 3)
+    m.binary_predicate(x, y, "!=")  # 4 * 4 = 16 hull pairs
+    with pytest.raises(ResourceLimitError):
+        m.validate(limits={"max_binary_pairs": 15})
+    m.validate(limits={"max_binary_pairs": 16})
+    with pytest.raises(ValueError):
+        m.validate(limits={"max_binary_pairs": -1})
+    with pytest.raises(TypeError):
+        m.validate(limits={"max_binary_pairs": True})
+    m.validate(limits={"max_binary_pairs": 2**100})
+
+
 def test_limits_unlimited_string_works():
     m = _two_var_model()
     m.validate(limits="unlimited")

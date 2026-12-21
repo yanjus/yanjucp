@@ -19,7 +19,7 @@ use yanju_mining::tree::{
     class_columns, AllDiffExcept0, CoverSizeSR, Dummy, DummyEnd, Minimum2, SplitPossible,
     SplitUseful,
 };
-use yanju_propagators::ac3::Ac3;
+use yanju_propagators::prop_fifo::PropFifo;
 
 type TS = Solver<TrailingStateManager>;
 
@@ -269,7 +269,7 @@ fn cover_size_case<S: StateManager + Default>(
 ) -> u64 {
     let mut s = Solver::<S>::new();
     if ac3 {
-        s.add_property(Ac3::new());
+        s.add_property(PropFifo::new());
     }
     let top = db.n_items() as i64 - 1;
     let take: Vec<VarId> = (0..nt).map(|_| var(&mut s, 0, top)).collect();
@@ -383,7 +383,7 @@ fn minimum2_and_all_diff_except0_counts() {
     };
     assert_eq!(small_count(build_min), expected_min);
     let build_min_c = |s: &mut Solver<CopyingStateManager>| {
-        s.add_property(Ac3::new());
+        s.add_property(PropFifo::new());
         let (x, y, z) = (var(s, 0, 3), var(s, 2, 5), var(s, 0, 9));
         s.add_constraint(Minimum2::new(PropId(0), x, y, z));
         count_solutions(s)

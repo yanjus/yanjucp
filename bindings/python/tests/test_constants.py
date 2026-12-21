@@ -3,10 +3,10 @@
 import yanju
 
 
-def test_kinds_has_28_entries():
+def test_kinds_has_31_entries():
     assert isinstance(yanju.KINDS, tuple)
-    assert len(yanju.KINDS) == 28
-    assert len(set(yanju.KINDS)) == 28
+    assert len(yanju.KINDS) == 31
+    assert len(set(yanju.KINDS)) == 31
 
 
 def test_kinds_contains_known_names():
@@ -22,6 +22,7 @@ def test_kinds_exact_set_from_docs():
         "LessOrEqual", "Equal", "NotEqual", "Absolute", "Mul", "Maximum",
         "Minimum", "IsEqual", "IsLessOrEqual", "IsEqualVar", "IsLessOrEqualVar",
         "Or", "IsOr", "Element2D", "LexLeq", "Inverse", "Regular", "BinPacking",
+        "BinaryTable", "BinaryNegativeTable", "BinaryPredicate",
     }  # fmt: skip
 
 
@@ -62,3 +63,17 @@ def test_version_is_str():
 def test_public_names_exist():
     for n in ("Model", "IntVar", "SolveResult", "AllSolutions"):
         assert hasattr(yanju, n)
+
+
+def test_engines_is_tuple_of_the_seven_names():
+    assert isinstance(yanju.ENGINES, tuple)
+    assert set(yanju.ENGINES) == {
+        "Queue", "Simple", "Event", "PropFifo", "VarFifoStamped",
+        "PropCounterLifo", "PropCyclicSweep",
+    }  # fmt: skip
+    assert len(yanju.ENGINES) == 7
+
+
+def test_binary_kinds_are_in_kinds():
+    for k in ("BinaryTable", "BinaryNegativeTable", "BinaryPredicate"):
+        assert k in yanju.KINDS

@@ -11,7 +11,7 @@ use yanju_core::{
     solver::{SolveStatus, Solver},
     state::TrailingStateManager,
 };
-use yanju_propagators::{Ac2001, AllDifferent, WeightedSum};
+use yanju_propagators::{AllDifferent, VarFifoStamped, WeightedSum};
 
 /// Solve n-queens with AllDifferent + AC-2001.
 ///
@@ -45,7 +45,7 @@ fn n_queens(n: usize) -> u64 {
         .collect();
 
     // Must precede add_constraint (see Solver::add_property).
-    solver.add_property(Ac2001::new());
+    solver.add_property(VarFifoStamped::new());
 
     let mut next_prop = 0u32;
     let mut post_id = || {
@@ -92,7 +92,7 @@ fn test_all_different_plus_ac2001_achieves_consistency() {
     let x = solver.add_int_var(Domain::from_range(1, 3));
     let y = solver.add_int_var(Domain::from_range(1, 3));
     let z = solver.add_int_var(Domain::from_range(1, 3));
-    solver.add_property(Ac2001::new());
+    solver.add_property(VarFifoStamped::new());
     solver.add_constraint(AllDifferent::new(PropId(0), vec![x, y, z]));
     let result = solver.solve();
     assert_eq!(result.status, SolveStatus::Sat);

@@ -77,7 +77,7 @@ unlink it (only the temporary file is unlinked).
 | GET | `/health` | - | `200 {"status":"ok"}` |
 | POST | `/api/solve` | `{"model": CpModel, "config": {...}}`, at most 1 MiB | `200` solve result, see below |
 | POST | `/api/validate` | `{"model": CpModel}` or a bare `CpModel`, at most 1 MiB | `200 {"ok":true}` or `422 {"error": ...}` |
-| GET | `/api/kinds` | - | `200 {"kinds":[...], "heuristics":[...], "consistency":[...]}` |
+| GET | `/api/kinds` | - | `200 {"kinds":[...], "heuristics":[...], "consistency":[...], "engines":[...]}` |
 | GET | `/trace/stream` | WebSocket upgrade, optional `?since=<step>` | JSON text frames, see [Trace streaming](#trace-streaming) |
 | GET | `/trace/snapshot` | - | `200` JSON array of the events in the tracer ring buffer (the last 1000) |
 | POST | `/trace/enable` | - | `200`, empty body; the shared tracer records again |
@@ -147,7 +147,7 @@ editor for live validation.
 Returns the constraint kinds the native backend accepts, each as
 `{"kind", "form", "vars_doc", "params_doc", "params_example"}` (`form` selects
 the builder's parameter widget), plus `"heuristics"` (the `KNOWN_HEURISTICS`
-list) and `"consistency"` (the `KNOWN_CONSISTENCY` list).
+list), `"consistency"` (the `KNOWN_CONSISTENCY` list) and `"engines"` (the `KNOWN_ENGINES` list).
 
 ## The `CpModel` JSON format
 
@@ -169,7 +169,7 @@ All four top-level fields are required; `objective` may be `null`.
 | `VarSpec` | `name: string`, `min: i64`, `max: i64`. The domain is the range `[min, max]`; `min > max` is invalid. Variable *i* is referenced by its index in `vars`. |
 | `ConstraintSpec` | `kind: string`, `vars: [u32]` (indices into `vars`, non-empty), `params: [i64]` (layout per kind, below). |
 | `ObjectiveSpec` | `var: u32`, `minimize: bool` (`false` maximizes). |
-| `SearchSpec` | `branching: [u32]`, `heuristic: string or null`, `consistency: string` (optional field). |
+| `SearchSpec` | `branching: [u32]`, `heuristic: string or null`, `consistency: string` (optional field), `engine: string` (optional field). |
 
 `SearchSpec` on the native backend:
 
@@ -177,8 +177,9 @@ All four top-level fields are required; `objective` may be `null`.
   the default for `null`), `FirstFail`, `DomDeg`, `DomWDeg`, `RandomVar`,
   `RandomVal`, `ImpactBased`. `RandomVar` / `RandomVal` use a fixed seed. See
   [search.md](search.md).
-- `consistency`: `AC3` (default when absent), `AC4`, `AC6` or `AC2001`;
-  case-insensitive, `-` and `_` ignored (`"ac-2001"` is accepted).
+- `consistency`: the default algorithm of the binary relation kinds: `AC3`, `AC4`, `AC6` or `AC2001` (default when absent);
+  case-insensitive, `-` and `_` ignored (`"ac-2001"` is accepted). No effect on a model without binary kinds.
+- `engine`: `Queue` (default when absent), `Simple`, `Event`, `PropFifo`, `VarFifoStamped`, `PropCounterLifo` or `PropCyclicSweep`; same name matching. Native backend only.
 - `branching`: validated (indices must exist) but **ignored** by the native
   backend, which branches on all variables.
 
@@ -218,9 +219,12 @@ rejected with `422` and the message "constraint `<kind>` is not supported by bac
 | `Inverse` | `[f_1..f_n, g_1..g_n]`, even count | none | `f[i] = j` iff `g[j] = i` (0-based). |
 | `Regular` | the word `[x_1..x_n]` | `[states, initial, k, acc_1..acc_k, (from, symbol, to)..]`, states in `0..states`, `0 <= initial < states` | The word is accepted by the automaton (may be non-deterministic). |
 | `BinPacking` | `[items_1..items_n, loads_1..loads_m]`, `m >= 1` | the *n* item sizes, all >= 0 | Item *i* goes to bin `items_i` in `0..m`; `loads_b` is the total size in bin *b*. The number of items is `params.len()`. |
+| `BinaryTable` | exactly 2 distinct: `[x, y]` | `[algo, a1, b1, a2, b2, ..]` (odd length; no pairs = infeasible) | `(x, y)` is one of the pairs. `algo`: 0 = the model default (`search.consistency`), 1 = AC3, 2 = AC4, 3 = AC6, 4 = AC2001. |
+| `BinaryNegativeTable` | exactly 2 distinct: `[x, y]` | `[algo, a1, b1, ..]` (odd length; no pairs = no restriction) | `(x, y)` is none of the pairs. |
+| `BinaryPredicate` | exactly 2 distinct: `[x, y]` | `[algo, op, k]` | `op` 0: `x = y + k`; 1: `x != y + k`; 2: `x < y + k`; 3: `x <= y + k`; 4: `\|x - y\| = k`; 5: `\|x - y\| != k`. |
 
 Validation also checks that every index in `vars`, `objective.var` and
-`search.branching` exists, and that `heuristic` / `consistency` are known
+`search.branching` exists, and that `heuristic` / `consistency` / `engine` are known
 names.
 
 ### Model limits

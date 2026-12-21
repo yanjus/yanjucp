@@ -571,7 +571,7 @@ impl<S: StateManager> Solver<S> {
         self.consistency.add_propagator(Box::new(p));
     }
 
-    /// Replace the consistency algorithm (e.g., Solver::add_property(Ac2001::new())).
+    /// Replace the consistency algorithm (e.g., Solver::add_property(VarFifoStamped::new())).
     ///
     /// May be called before or after constraints are posted: propagators
     /// already posted are moved to the new algorithm, in posting order, via

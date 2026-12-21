@@ -51,7 +51,7 @@ optimum) under every relevant configuration:
 
 - both state managers (`TrailingStateManager`, `CopyingStateManager`);
 - every consistency algorithm (`QueueFixPoint`, `SimpleFixPoint`,
-  `EventFixPoint` where relevant, `Ac3`, `Ac2001`, `Ac4`, `Ac6`);
+  `EventFixPoint` where relevant, `PropFifo`, `VarFifoStamped`, `PropCounterLifo`, `PropCyclicSweep`);
 - both domain storages (`Bitset`, `Discrete`:
   `yanju-propagators/tests/storage_agreement.rs`,
   `yanju-search/tests/storage_heuristics.rs`);

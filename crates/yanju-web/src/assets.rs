@@ -138,10 +138,13 @@ const KIND_DOCS: &[(&str, &str, &str, &str, &str)] = &[
     ("Inverse", "none", "[f_1..f_n, g_1..g_n] (even count).", "none: f[i] = j iff g[j] = i (0-based).", ""),
     ("Regular", "ints", "The word [x_1..x_n].", "[states, initial, k, accepting_1..k, then (from, symbol, to) triples]: the word is accepted (the automaton may be non-deterministic).", "2, 0, 2, 0, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0"),
     ("BinPacking", "ints", "[items_1..items_n, loads_1..loads_m].", "the n non-negative item sizes; item i goes to bin items_i in 0..m, loads_b = total size in bin b.", "3, 2, 2"),
+    ("BinaryTable", "ints", "Exactly 2 distinct vars [x, y].", "[algo, a1, b1, a2, b2, ..] (odd length; no pairs = infeasible): (x, y) is one of the pairs. algo: 0 = model default (consistency), 1 = AC3, 2 = AC4, 3 = AC6, 4 = AC2001.", "0, 0, 1, 1, 0"),
+    ("BinaryNegativeTable", "ints", "Exactly 2 distinct vars [x, y].", "[algo, a1, b1, ..] (odd length; no pairs = no restriction): (x, y) is none of the pairs. algo as for BinaryTable.", "0, 0, 1, 1, 0"),
+    ("BinaryPredicate", "ints", "Exactly 2 distinct vars [x, y].", "[algo, op, k]: op 0: x = y + k; 1: x != y + k; 2: x < y + k; 3: x <= y + k; 4: |x - y| = k; 5: |x - y| != k. algo as for BinaryTable.", "0, 1, 0"),
 ];
 
 /// `GET /api/kinds`: constraint kinds the native backend accepts, parameter layouts
-/// and the accepted heuristic / consistency names.
+/// and the accepted heuristic / consistency / engine names.
 pub(crate) async fn kinds_handler() -> Json<serde_json::Value> {
     let kinds: Vec<_> = KIND_DOCS
         .iter()
@@ -154,5 +157,6 @@ pub(crate) async fn kinds_handler() -> Json<serde_json::Value> {
         "kinds": kinds,
         "heuristics": yanju_bridges::model::KNOWN_HEURISTICS,
         "consistency": yanju_bridges::model::KNOWN_CONSISTENCY,
+        "engines": yanju_bridges::model::KNOWN_ENGINES,
     }))
 }

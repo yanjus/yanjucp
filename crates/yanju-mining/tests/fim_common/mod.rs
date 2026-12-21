@@ -16,19 +16,25 @@ use yanju_core::{
     StateManager, TrailingStateManager, VarId,
 };
 use yanju_mining::data::{Format, TransactionDb};
-use yanju_propagators::{Ac2001, Ac3, Ac4, Ac6};
+use yanju_propagators::{PropCounterLifo, PropCyclicSweep, PropFifo, VarFifoStamped};
 
 /// Consistency algorithm of a run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Algo {
     Default,
-    Ac3,
-    Ac2001,
-    Ac4,
-    Ac6,
+    PropFifo,
+    VarFifoStamped,
+    PropCounterLifo,
+    PropCyclicSweep,
 }
 
-pub const ALGOS: [Algo; 5] = [Algo::Default, Algo::Ac3, Algo::Ac2001, Algo::Ac4, Algo::Ac6];
+pub const ALGOS: [Algo; 5] = [
+    Algo::Default,
+    Algo::PropFifo,
+    Algo::VarFifoStamped,
+    Algo::PropCounterLifo,
+    Algo::PropCyclicSweep,
+];
 
 /// Branching of a run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,10 +72,10 @@ pub fn solver<S: StateManager + Default>(algo: Algo) -> Solver<S> {
     let mut s = Solver::<S>::new();
     match algo {
         Algo::Default => {}
-        Algo::Ac3 => s.add_property(Ac3::new()),
-        Algo::Ac2001 => s.add_property(Ac2001::new()),
-        Algo::Ac4 => s.add_property(Ac4::new()),
-        Algo::Ac6 => s.add_property(Ac6::new()),
+        Algo::PropFifo => s.add_property(PropFifo::new()),
+        Algo::VarFifoStamped => s.add_property(VarFifoStamped::new()),
+        Algo::PropCounterLifo => s.add_property(PropCounterLifo::new()),
+        Algo::PropCyclicSweep => s.add_property(PropCyclicSweep::new()),
     }
     s
 }

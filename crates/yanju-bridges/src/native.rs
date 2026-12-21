@@ -28,6 +28,7 @@
 //! | `LexLeq`, `Inverse` | `LexLeq`, `Inverse`                                          |
 //! | `Regular`         | `Regular` over an `Automaton`                                  |
 //! | `BinPacking`      | `BinPacking`                                                   |
+//! | `BinaryTable`, `BinaryNegativeTable`, `BinaryPredicate` | `BinaryAc` over `Extension` / `Predicate` (algo code 0 = `SearchSpec::consistency`) |
 //!
 //! `SequenceVar` has no native translation (`UnsupportedFeature`).
 //! Model variable `i` becomes `VarId(i)`, so `SolveResult::solution` is keyed
@@ -37,8 +38,9 @@
 //! Search: `SearchSpec::heuristic` maps to the yanju-search heuristics (`None` and
 //! `InputOrder` = first unfixed variable, min value; `RandomVar`/`RandomVal`
 //! use a fixed seed). `SearchSpec::branching` is ignored (all variables are
-//! branched on). `SearchSpec::consistency` selects AC-3 (default), AC-4, AC-6
-//! or AC-2001. Limits come from the `SolveConfig` given to `solve`.
+//! branched on). `SearchSpec::engine` selects the propagation engine (`Queue`
+//! by default); `SearchSpec::consistency` is the default textbook `AcAlgo`
+//! (AC-2001 when absent) of the binary relation kinds. Limits come from the `SolveConfig` given to `solve`.
 //!
 //! References for the algorithms named above (implemented in
 //! `yanju-propagators` / `yanju-core`): Régin's matching-based AllDifferent
@@ -65,20 +67,24 @@
 
 use crate::backend::{Backend, SolverBackend};
 use crate::error::BridgeError;
-use crate::model::{domain_width, normalize_consistency, CpModel, ModelLimits};
+use crate::model::{domain_width, engine_name, CpModel, ModelLimits};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use yanju_core::events::EventFixPoint;
 use yanju_core::{
     variables::{PropId, VarId, Variable, VariableStore},
-    BranchingHeuristic, Decision, DecisionKind, Domain, SolveConfig, SolveResult, SolveStatus,
-    Solver, StateManager, TrailingStateManager,
+    BranchingHeuristic, Decision, DecisionKind, Domain, SimpleFixPoint, SolveConfig, SolveResult,
+    SolveStatus, Solver, StateManager, TrailingStateManager,
+};
+use yanju_propagators::binary::{
+    AcAlgo, BinaryAc, BinaryAcError, BinaryRelation, Extension, PredOp, Predicate,
 };
 use yanju_propagators::{
-    element_2d, Absolute, Ac2001, Ac3, Ac4, Ac6, AllDiffLevel, AllDifferent, Among, Automaton,
-    BinPacking, Circuit, Cumulative, Element, Equal, Inverse, IsEqual, IsEqualVar, IsLessOrEqual,
-    IsLessOrEqualVar, IsOr, LessOrEqual, LexLeq, Maximum, Minimum, Mul, NegativeTable, NotEqual,
-    Or, Regular, Sum, Table, Unary, WeightedSum,
+    element_2d, Absolute, AllDiffLevel, AllDifferent, Among, Automaton, BinPacking, Circuit,
+    Cumulative, Element, Equal, Inverse, IsEqual, IsEqualVar, IsLessOrEqual, IsLessOrEqualVar,
+    IsOr, LessOrEqual, LexLeq, Maximum, Minimum, Mul, NegativeTable, NotEqual, Or, PropCounterLifo,
+    PropCyclicSweep, PropFifo, Regular, Sum, Table, Unary, VarFifoStamped, WeightedSum,
 };
 use yanju_search::{DomDeg, DomWDeg, FirstFail, ImpactBased, RandomVal, RandomVar};
 use yanju_trace::{SharedTracer, TraceEvent, TraceObserver};
@@ -299,6 +305,21 @@ impl Builder {
         self.next_prop += 1;
         PropId(self.next_prop - 1)
     }
+    /// Post `BinaryAc`; a hull product above `BinaryAc::MAX_PAIRS` is a `ResourceLimit`.
+    fn post_binary<R: BinaryRelation + 'static>(
+        &mut self,
+        id: PropId,
+        rel: R,
+        algo: AcAlgo,
+    ) -> Result<(), BridgeError> {
+        let (sm, store) = self.solver.parts_mut();
+        let c = BinaryAc::try_new(id, rel, algo, store, sm).map_err(|e| match e {
+            BinaryAcError::TooLarge { .. } => BridgeError::ResourceLimit(e.to_string()),
+            _ => BridgeError::InvalidModel(e.to_string()),
+        })?;
+        self.solver.add_constraint(c);
+        Ok(())
+    }
     fn var(&mut self, lo: i64, hi: i64) -> Result<VarId, BridgeError> {
         self.bits = self.bits.saturating_add(domain_width(lo, hi));
         if self.bits > self.max_bits {
@@ -325,18 +346,20 @@ fn load(model: &CpModel, limits: &ModelLimits) -> Result<Loaded, BridgeError> {
         bits: 0,
         max_bits: limits.max_total_domain_bits,
     };
-    let cons = model
-        .search
-        .consistency
-        .as_deref()
-        .map(normalize_consistency);
-    match cons.as_deref() {
-        None | Some("AC3") => b.solver.add_property(Ac3::new()),
-        Some("AC4") => b.solver.add_property(Ac4::new()),
-        Some("AC6") => b.solver.add_property(Ac6::new()),
-        Some("AC2001") => b.solver.add_property(Ac2001::new()),
+    match model.search.engine.as_deref().map(engine_name) {
+        None | Some(Some("Queue")) => {}
+        Some(Some("Simple")) => b.solver.add_property(SimpleFixPoint::new()),
+        Some(Some("Event")) => b.solver.add_property(EventFixPoint::new()),
+        Some(Some("PropFifo")) => b.solver.add_property(PropFifo::new()),
+        Some(Some("VarFifoStamped")) => b.solver.add_property(VarFifoStamped::new()),
+        Some(Some("PropCounterLifo")) => b.solver.add_property(PropCounterLifo::new()),
+        Some(Some("PropCyclicSweep")) => b.solver.add_property(PropCyclicSweep::new()),
         Some(_) => unreachable!("validated"),
     }
+    let default_algo = match model.search.consistency.as_deref() {
+        None => AcAlgo::Ac2001,
+        Some(c) => c.parse().expect("validated"),
+    };
     for v in &model.vars {
         b.var(v.min, v.max)?;
     }
@@ -441,6 +464,24 @@ fn load(model: &CpModel, limits: &ModelLimits) -> Result<Loaded, BridgeError> {
             "NegativeTable" => {
                 let tuples: Vec<Vec<i64>> = p.chunks(xs.len()).map(<[i64]>::to_vec).collect();
                 b.solver.add_constraint(NegativeTable::new(id, xs, &tuples));
+            }
+            kind @ ("BinaryTable" | "BinaryNegativeTable" | "BinaryPredicate") => {
+                let algo = match p[0] {
+                    0 => default_algo,
+                    k => AcAlgo::ALL[k as usize - 1],
+                };
+                let (x, y) = (xs[0], xs[1]);
+                let pairs: Vec<(i64, i64)> = p[1..].chunks(2).map(|c| (c[0], c[1])).collect();
+                match kind {
+                    "BinaryTable" => b.post_binary(id, Extension::allowed(x, y, &pairs), algo)?,
+                    "BinaryNegativeTable" => {
+                        b.post_binary(id, Extension::forbidden(x, y, &pairs), algo)?
+                    }
+                    _ => {
+                        let op = PredOp::from_code(p[1]).expect("validated");
+                        b.post_binary(id, Predicate::new(x, y, op, p[2]), algo)?
+                    }
+                }
             }
             "Element2D" => {
                 let cols = p[1] as usize;

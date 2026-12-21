@@ -16,7 +16,7 @@ use yanju_core::{
 };
 use yanju_mining::data::{EventSequence, Format};
 use yanju_mining::fem::{self, TimeOptions};
-use yanju_propagators::{Ac2001, Ac3};
+use yanju_propagators::{PropFifo, VarFifoStamped};
 
 // oscar-ml/src/main/scala/oscar/ml/pm/data/fem/test/input/test.fasta
 const TEST_FASTA: &str = "ABCA\nAB\n";
@@ -75,8 +75,8 @@ fn letters(p: &[u32]) -> String {
 #[derive(Clone, Copy, Debug)]
 enum Algo {
     Default,
-    Ac3,
-    Ac2001,
+    PropFifo,
+    VarFifoStamped,
 }
 
 fn mine<S: StateManager + Default>(
@@ -89,8 +89,8 @@ fn mine<S: StateManager + Default>(
     let mut s = Solver::<S>::new();
     match algo {
         Algo::Default => {}
-        Algo::Ac3 => s.add_property(Ac3::<S>::new()),
-        Algo::Ac2001 => s.add_property(Ac2001::<S>::new()),
+        Algo::PropFifo => s.add_property(PropFifo::<S>::new()),
+        Algo::VarFifoStamped => s.add_property(VarFifoStamped::<S>::new()),
     }
     let vars: Vec<VarId> = match opts {
         None => fem::post_episode_support(&mut s, max_len, minsup, seq),
@@ -112,7 +112,7 @@ fn mine<S: StateManager + Default>(
 
 fn check(seq: &EventSequence, max_len: usize, minsup: usize, opts: Option<TimeOptions>, exp: &str) {
     let expected = read_sols(exp);
-    for algo in [Algo::Default, Algo::Ac3, Algo::Ac2001] {
+    for algo in [Algo::Default, Algo::PropFifo, Algo::VarFifoStamped] {
         let a = mine::<TrailingStateManager>(algo, seq, max_len, minsup, opts);
         assert_eq!(a, expected, "{algo:?} trailing");
         let b = mine::<CopyingStateManager>(algo, seq, max_len, minsup, opts);

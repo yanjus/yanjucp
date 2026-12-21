@@ -17,7 +17,7 @@ use yanju_core::{
 };
 use yanju_mining::data::{absolute_minsup, Format, SequenceDb};
 use yanju_mining::spm::{self, TimeOptions};
-use yanju_propagators::{Ac2001, Ac3};
+use yanju_propagators::{PropFifo, VarFifoStamped};
 
 // oscar-ml/src/main/scala/oscar/ml/pm/data/spm/test/input/test.txt.spmf
 const TEST_SPMF: &str = "1 -1 2 -1 4 -1 3 -1 2 -1 -2
@@ -117,10 +117,10 @@ fn read_sols(s: &str) -> BTreeMap<String, usize> {
 #[derive(Clone, Copy, Debug)]
 enum Algo {
     Default,
-    Ac3,
-    Ac2001,
+    PropFifo,
+    VarFifoStamped,
 }
-const ALGOS: [Algo; 3] = [Algo::Default, Algo::Ac3, Algo::Ac2001];
+const ALGOS: [Algo; 3] = [Algo::Default, Algo::PropFifo, Algo::VarFifoStamped];
 
 #[derive(Clone, Copy, Debug)]
 enum Kind {
@@ -143,8 +143,8 @@ fn mine<S: StateManager + Default>(
     let mut s = Solver::<S>::new();
     match algo {
         Algo::Default => {}
-        Algo::Ac3 => s.add_property(Ac3::<S>::new()),
-        Algo::Ac2001 => s.add_property(Ac2001::<S>::new()),
+        Algo::PropFifo => s.add_property(PropFifo::<S>::new()),
+        Algo::VarFifoStamped => s.add_property(VarFifoStamped::<S>::new()),
     }
     let vars: Vec<VarId> = match kind {
         Kind::Ppic => spm::post_ppic(&mut s, max_len, minsup, db),
@@ -318,7 +318,7 @@ fn leviathan_20p() {
     let vocab = db.vocabulary().clone();
     let key = move |p: &[u32]| vocab.pattern_to_string(p, " ");
     for kind in UNTIMED {
-        for algo in [Algo::Default, Algo::Ac2001] {
+        for algo in [Algo::Default, Algo::VarFifoStamped] {
             let t = std::time::Instant::now();
             let got = mine::<TrailingStateManager>(algo, kind, &db, l, freq, &key);
             eprintln!(
@@ -329,6 +329,6 @@ fn leviathan_20p() {
             assert_eq!(got, expected, "{kind:?} {algo:?}");
         }
     }
-    let got = mine::<CopyingStateManager>(Algo::Ac3, Kind::Ppic, &db, l, freq, &key);
+    let got = mine::<CopyingStateManager>(Algo::PropFifo, Kind::Ppic, &db, l, freq, &key);
     assert_eq!(got, expected);
 }

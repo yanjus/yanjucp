@@ -8,7 +8,7 @@
 //! scope holds a non-integer id wakes everyone.
 
 use crate::test_util::{enumerate_with, Model, SM};
-use crate::{Ac2001, Ac3, Ac4, Ac6};
+use crate::{PropCounterLifo, PropCyclicSweep, PropFifo, VarFifoStamped};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,
@@ -86,10 +86,10 @@ type Mk = fn() -> Box<dyn ConsistencyAlgorithm<SM>>;
 
 fn algos() -> [(&'static str, Mk); 4] {
     [
-        ("AC-3", || Box::new(Ac3::<SM>::new())),
-        ("AC-2001", || Box::new(Ac2001::<SM>::new())),
-        ("AC-4", || Box::new(Ac4::<SM>::new())),
-        ("AC-6", || Box::new(Ac6::<SM>::new())),
+        ("AC-3", || Box::new(PropFifo::<SM>::new())),
+        ("AC-2001", || Box::new(VarFifoStamped::<SM>::new())),
+        ("AC-4", || Box::new(PropCounterLifo::<SM>::new())),
+        ("AC-6", || Box::new(PropCyclicSweep::<SM>::new())),
     ]
 }
 

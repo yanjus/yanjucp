@@ -16,7 +16,7 @@ use yanju_core::{
     state::TrailingStateManager,
     variables::PropId,
 };
-use yanju_propagators::{Ac2001, AllDifferent, WeightedSum};
+use yanju_propagators::{AllDifferent, VarFifoStamped, WeightedSum};
 use yanju_search::heuristics::FirstFail;
 
 fn main() {
@@ -42,7 +42,7 @@ fn main() {
         .map(|i| solver.add_int_var(Domain::from_range(-(i as i64), n_i - 1 - i as i64)))
         .collect();
 
-    solver.add_property(Ac2001::new());
+    solver.add_property(VarFifoStamped::new());
     let mut next_prop = 0u32;
     let mut post_id = || {
         let id = PropId(next_prop);

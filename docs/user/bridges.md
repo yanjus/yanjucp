@@ -148,12 +148,12 @@ and `last_trace_range()`.
   `UnsupportedFeature { constraint: "heuristic:h", .. }`), then for MaxiCP the
   scheduling horizon check below.
 
-**Constraint kinds.** All four backends accept the same 28 kinds (`ALL_KINDS`):
+**Constraint kinds.** All four backends accept the same 31 kinds (`ALL_KINDS`):
 `AllDifferent`, `Element`, `Table`, `Circuit`, `Cumulative`, `Linear`, `Sum`,
 `Disjunctive`, `SlidingSequence`, `LessOrEqual`, `Equal`, `NotEqual`, `Absolute`,
 `Mul`, `Maximum`, `Minimum`, `IsEqual`, `IsLessOrEqual`, `IsEqualVar`,
 `IsLessOrEqualVar`, `Or`, `IsOr`, `NegativeTable`, `Element2D`, `LexLeq`,
-`Inverse`, `Regular`, `BinPacking`. `SequenceVar` is accepted by none (the IR
+`Inverse`, `Regular`, `BinPacking`, `BinaryTable`, `BinaryNegativeTable`, `BinaryPredicate`. `SequenceVar` is accepted by none (the IR
 has no sequence-variable layout). The `vars` / `params` layout of each kind is
 documented on `CpModel::validate` and in the [web UI guide](web-ui.md); the
 per-solver translation is listed at the top of each glue
@@ -164,7 +164,7 @@ in the module docs of [`native.rs`](../../crates/yanju-bridges/src/native.rs).
 Notable translations: `Regular` is a table decomposition over state variables
 in the three external solvers; `SlidingSequence` uses per-window sums in MaxiCP,
 OscaR's `Sequence` (or one `Among` per window), Gecode's `sequence`, and one
-native `Among` per window. The `AllDifferent` level (`params` `[1]` = Régin
+native `Among` per window. The three binary kinds are one `BinaryAc` each on the native backend; the external bridges receive them lowered to `Table` / `NegativeTable` (a `BinaryPredicate` becomes the `Table` of the allowed pairs of the two hulls, bounded by `ModelLimits::max_binary_pairs`, 2^26). The `AllDifferent` level (`params` `[1]` = Régin
 domain consistency) is honoured by the native backend only; the external
 solvers post their own domain-consistent / strong `AllDifferent`.
 
@@ -177,8 +177,8 @@ solvers post their own domain-consistent / strong `AllDifferent`.
 | MaxiCP, OscaR | `InputOrder`, `FirstFail` |
 
 `SearchSpec::branching` is ignored by every backend (all variables are branched
-on). `SearchSpec::consistency` (`AC3` default, `AC4`, `AC6`, `AC2001`) is honoured by
-the native backend only.
+on). `SearchSpec::consistency` (`AC2001` default, `AC3`, `AC4`, `AC6`: the default algorithm of the binary kinds) and `SearchSpec::engine` (`Queue` default, `Simple`, `Event`, `PropFifo`, `VarFifoStamped`, `PropCounterLifo`, `PropCyclicSweep`) are honoured by
+the native backend only. Breaking change: `consistency` used to choose the engine.
 
 **MaxiCP horizon.** MaxiCP interval variables live in `[0, MAXICP_HORIZON]`
 (`10^8`). The glue shifts each `Cumulative` / `Disjunctive` by its smallest
@@ -195,10 +195,10 @@ pub struct VarSpec { pub name: String, pub min: i64, pub max: i64 }
 pub struct ConstraintSpec { pub kind: String, pub vars: Vec<u32>, pub params: Vec<i64> }
 pub struct ObjectiveSpec { pub var: u32, pub minimize: bool }
 pub struct SearchSpec { pub branching: Vec<u32>, pub heuristic: Option<String>,
-                        pub consistency: Option<String> }
+                        pub consistency: Option<String>, pub engine: Option<String> }
 ```
 
-All types derive `Serialize` / `Deserialize` (`consistency` is optional in JSON).
+All types derive `Serialize` / `Deserialize` (`consistency` and `engine` are optional in JSON).
 `ConstraintSpec::vars` and `ObjectiveSpec::var` index into `CpModel::vars`.
 `minimize: false` maximises. Model variable `i` is `VarId(i)` in
 `SolveResult::solution`; helper variables created by a translation are filtered
@@ -206,7 +206,7 @@ out of results.
 
 `CpModel::validate()` checks non-empty domains, variable indices, per-kind
 shapes, and heuristic / consistency names (`model::KNOWN_HEURISTICS`,
-`model::KNOWN_CONSISTENCY`). Unknown kinds pass `validate` and are rejected by
+`model::KNOWN_CONSISTENCY`, `model::KNOWN_ENGINES`). Unknown kinds pass `validate` and are rejected by
 the capability check.
 
 ### `ModelLimits`
@@ -223,6 +223,7 @@ large solver. Defaults (`ModelLimits::default()`):
 | `max_table_tuples` | 1 000 000 | tuples over all `Table` and `NegativeTable` |
 | `max_constraint_entries` | 4 000 000 | `vars` + `params` entries over all constraints |
 | `max_gac_alldiff_values` | 2^20 | value-graph size of domain-consistent `AllDifferent` (`params` `[1]`) |
+| `max_binary_pairs` | 2^26 | sum of `\|hull(x)\| * \|hull(y)\|` over `BinaryTable`, `BinaryNegativeTable`, `BinaryPredicate`; the external bridges also charge each `BinaryPredicate` its hull product to `max_table_tuples` and `max_constraint_entries` (2 per tuple) before lowering it to a `Table` |
 
 `ModelLimits::UNLIMITED` disables every check (trusted callers only).
 

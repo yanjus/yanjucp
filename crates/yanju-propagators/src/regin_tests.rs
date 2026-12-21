@@ -9,7 +9,9 @@
 //! push/pop correctness on both state managers.
 
 use crate::test_util::{doms_of, store_of, Rng};
-use crate::{Ac2001, Ac3, Ac4, Ac6, AllDiffLevel, AllDifferent, Sum};
+use crate::{
+    AllDiffLevel, AllDifferent, PropCounterLifo, PropCyclicSweep, PropFifo, Sum, VarFifoStamped,
+};
 use yanju_core::{
     domain::{Domain, DomainStorage, PropagResult},
     solver::Solver,
@@ -414,10 +416,10 @@ fn enumerate<S: StateManager + Default + 'static>(
         .map(|d| s.add_int_var(Domain::from_values(d)))
         .collect();
     match algo {
-        0 => s.add_property(Ac3::new()),
-        1 => s.add_property(Ac2001::new()),
-        2 => s.add_property(Ac4::new()),
-        3 => s.add_property(Ac6::new()),
+        0 => s.add_property(PropFifo::new()),
+        1 => s.add_property(VarFifoStamped::new()),
+        2 => s.add_property(PropCounterLifo::new()),
+        3 => s.add_property(PropCyclicSweep::new()),
         _ => {}
     }
     let pick = |sc: &[usize]| sc.iter().map(|&i| ids[i]).collect::<Vec<_>>();
@@ -488,7 +490,7 @@ fn queens(n: usize, level: AllDiffLevel) -> (u64, u64, f64) {
     let d2: Vec<VarId> = (0..n)
         .map(|i| s.add_int_var(Domain::from_range(-(i as i64), ni - 1 - i as i64)))
         .collect();
-    s.add_property(Ac2001::new());
+    s.add_property(VarFifoStamped::new());
     s.add_constraint(AllDifferent::with_level(PropId(0), q.clone(), level));
     s.add_constraint(AllDifferent::with_level(PropId(1), d1.clone(), level));
     s.add_constraint(AllDifferent::with_level(PropId(2), d2.clone(), level));
@@ -523,7 +525,7 @@ fn pigeonhole(n: usize, level: AllDiffLevel) -> (u64, f64) {
     let xs: Vec<VarId> = (0..=n)
         .map(|_| s.add_int_var(Domain::from_values(&vals)))
         .collect();
-    s.add_property(Ac2001::new());
+    s.add_property(VarFifoStamped::new());
     s.add_constraint(AllDifferent::with_level(PropId(0), xs, level));
     let t = std::time::Instant::now();
     let res = s.solve_all(|_| {});

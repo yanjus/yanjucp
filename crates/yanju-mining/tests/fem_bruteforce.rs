@@ -19,7 +19,7 @@ use yanju_core::{
 };
 use yanju_mining::data::EventSequence;
 use yanju_mining::fem::{self, EpisodeSupport, EpisodeSupportT, TimeOptions};
-use yanju_propagators::{Ac2001, Ac3};
+use yanju_propagators::{PropFifo, VarFifoStamped};
 mod common;
 use common::gen::{time_opts_free, times_of};
 
@@ -91,8 +91,8 @@ fn brute(
 #[derive(Clone, Copy, Debug)]
 enum Algo {
     Default,
-    Ac3,
-    Ac2001,
+    PropFifo,
+    VarFifoStamped,
 }
 
 fn mine<S: StateManager + Default>(
@@ -106,8 +106,8 @@ fn mine<S: StateManager + Default>(
     let mut s = Solver::<S>::new();
     match algo {
         Algo::Default => {}
-        Algo::Ac3 => s.add_property(Ac3::<S>::new()),
-        Algo::Ac2001 => s.add_property(Ac2001::<S>::new()),
+        Algo::PropFifo => s.add_property(PropFifo::<S>::new()),
+        Algo::VarFifoStamped => s.add_property(VarFifoStamped::<S>::new()),
     }
     let vars: Vec<VarId> = if raw {
         let hi = seq.n_items() as i64;
@@ -149,7 +149,7 @@ fn mine<S: StateManager + Default>(
 fn check(seq: &EventSequence, max_len: usize, minsup: usize, opts: Option<TimeOptions>) {
     let o = opts.unwrap_or_default();
     let expected = brute(seq, max_len, minsup, &o, max_len <= 4);
-    for algo in [Algo::Default, Algo::Ac3, Algo::Ac2001] {
+    for algo in [Algo::Default, Algo::PropFifo, Algo::VarFifoStamped] {
         for raw in [false, true] {
             if raw && minsup == 0 {
                 continue;

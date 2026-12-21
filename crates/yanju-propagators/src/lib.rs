@@ -3,15 +3,14 @@
 // ICTEAM, UCLouvain
 // SPDX-License-Identifier: Apache-2.0
 
-//! yanju-propagators: AC-3/4/6/2001 consistency algorithms and built-in global constraints.
+//! yanju-propagators: propagation engines (`PropFifo`, `VarFifoStamped`,
+//! `PropCounterLifo`, `PropCyclicSweep`), textbook binary arc consistency
+//! (`binary`) and built-in global constraints.
 //! See specs.md § Feature 2: Pluggable Propagation.
 
-pub mod ac2001;
-pub mod ac3;
-pub mod ac4;
-pub mod ac6;
 pub mod arith;
 pub mod automaton;
+pub mod binary;
 pub mod bitset;
 #[cfg(test)]
 mod circuit_tests;
@@ -21,6 +20,9 @@ mod interrupt_tests;
 pub mod lex;
 pub mod logic;
 pub mod packing;
+pub mod prop_counter_lifo;
+pub mod prop_cyclic_sweep;
+pub mod prop_fifo;
 mod regin;
 #[cfg(test)]
 mod regin_tests;
@@ -34,11 +36,8 @@ pub mod table;
 mod test_util;
 pub mod unary;
 mod util;
+pub mod var_fifo_stamped;
 
-pub use ac2001::Ac2001;
-pub use ac3::Ac3;
-pub use ac4::Ac4;
-pub use ac6::Ac6;
 pub use arith::{Absolute, Equal, LessOrEqual, Maximum, Minimum, Mul, NotEqual};
 pub use automaton::{Automaton, Regular};
 pub use bitset::{dense_mode, set_dense_mode, BitSet, ReversibleSparseBitSet};
@@ -49,6 +48,9 @@ pub use constraints::{
 pub use lex::{lex_filter, LexLessBool};
 pub use logic::{IsEqual, IsEqualVar, IsLessOrEqual, IsLessOrEqualVar, IsOr, Or};
 pub use packing::BinPacking;
+pub use prop_counter_lifo::PropCounterLifo;
+pub use prop_cyclic_sweep::PropCyclicSweep;
+pub use prop_fifo::PropFifo;
 // `Regular` at the root is the automaton one (the general form); the DFA
 // propagator used by the pattern-variable symbol view is `regular::Regular`.
 pub use regular::RegularDfa;
@@ -56,6 +58,7 @@ pub use reif::{BoolSumReif, ImplyEq, Reif};
 pub use structure::{Inverse, LexLeq};
 pub use table::{element_2d, NegativeTable, Table};
 pub use unary::Unary;
+pub use var_fifo_stamped::VarFifoStamped;
 
 #[cfg(test)]
 mod tests {
@@ -119,10 +122,10 @@ mod tests {
 
     #[test]
     fn test_last_failure_reported_by_all_ac_algorithms() {
-        check_last_failure(Ac3::<SM>::new());
-        check_last_failure(Ac2001::<SM>::new());
-        check_last_failure(Ac4::<SM>::new());
-        check_last_failure(Ac6::<SM>::new());
+        check_last_failure(PropFifo::<SM>::new());
+        check_last_failure(VarFifoStamped::<SM>::new());
+        check_last_failure(PropCounterLifo::<SM>::new());
+        check_last_failure(PropCyclicSweep::<SM>::new());
     }
 
     #[test]
@@ -198,10 +201,10 @@ mod tests {
             assert_eq!(possible, [1], "with_int_var = {with_int_var}");
         }
         for with_int_var in [false, true] {
-            run(Ac3::<SM>::new(), with_int_var);
-            run(Ac2001::<SM>::new(), with_int_var);
-            run(Ac4::<SM>::new(), with_int_var);
-            run(Ac6::<SM>::new(), with_int_var);
+            run(PropFifo::<SM>::new(), with_int_var);
+            run(VarFifoStamped::<SM>::new(), with_int_var);
+            run(PropCounterLifo::<SM>::new(), with_int_var);
+            run(PropCyclicSweep::<SM>::new(), with_int_var);
         }
     }
 
@@ -216,10 +219,19 @@ mod tests {
             cons: vec![Con::Lt(VarId(0), VarId(1), true, true)],
         };
         let expected = Some(vec![(0..7).collect(), (1..8).collect()]);
-        assert_eq!(root_fix_point(&model, Ac3::<SM>::new()), expected);
-        assert_eq!(root_fix_point(&model, Ac2001::<SM>::new()), expected);
-        assert_eq!(root_fix_point(&model, Ac4::<SM>::new()), expected);
-        assert_eq!(root_fix_point(&model, Ac6::<SM>::new()), expected);
+        assert_eq!(root_fix_point(&model, PropFifo::<SM>::new()), expected);
+        assert_eq!(
+            root_fix_point(&model, VarFifoStamped::<SM>::new()),
+            expected
+        );
+        assert_eq!(
+            root_fix_point(&model, PropCounterLifo::<SM>::new()),
+            expected
+        );
+        assert_eq!(
+            root_fix_point(&model, PropCyclicSweep::<SM>::new()),
+            expected
+        );
     }
 }
 
@@ -243,10 +255,10 @@ mod stamp_entry_tests {
 
     fn algos() -> [MakeAlgo; 4] {
         [
-            || Box::new(Ac3::<SM>::new()),
-            || Box::new(Ac2001::<SM>::new()),
-            || Box::new(Ac4::<SM>::new()),
-            || Box::new(Ac6::<SM>::new()),
+            || Box::new(PropFifo::<SM>::new()),
+            || Box::new(VarFifoStamped::<SM>::new()),
+            || Box::new(PropCounterLifo::<SM>::new()),
+            || Box::new(PropCyclicSweep::<SM>::new()),
         ]
     }
 

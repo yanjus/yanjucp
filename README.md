@@ -43,14 +43,14 @@ A minimal model:
 ```rust
 use yanju_core::variables::PropId;
 use yanju_core::{Domain, Solver, TrailingStateManager};
-use yanju_propagators::{Ac2001, AllDifferent, WeightedSum};
+use yanju_propagators::{AllDifferent, VarFifoStamped, WeightedSum};
 use yanju_search::FirstFail;
 
 let mut s = Solver::<TrailingStateManager>::new();
 let xs: Vec<_> = (0..3).map(|_| s.add_int_var(Domain::from_range(0, 9))).collect();
 s.add_constraint(AllDifferent::new(PropId(0), xs.clone()));
 s.add_constraint(WeightedSum::new(PropId(1), xs.clone(), vec![1, 1, 1], 12));
-s.add_property(Ac2001::new());       // swap the fix-point algorithm
+s.add_property(VarFifoStamped::new()); // swap the engine
 s.set_branching(FirstFail);
 let r = s.minimize(xs[2]);
 ```

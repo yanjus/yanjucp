@@ -209,16 +209,16 @@ are in `yanju-mining`; see [pattern-mining.md](pattern-mining.md).
 Design notes and comparisons with MaxiCP / OscaR for the basic constraints:
 [../dev/design/basic-constraints.md](../dev/design/basic-constraints.md).
 
-## Consistency algorithms
+## Engines and per-constraint arc consistency
 
-The consistency algorithm runs the fix-point loop over all posted
+The engine runs the fix-point loop over all posted
 propagators. Replace it with `Solver::add_property`:
 
 ```rust
-use yanju_propagators::{Ac2001, Ac3, Ac4, Ac6};
+use yanju_propagators::{PropCounterLifo, PropCyclicSweep, PropFifo, VarFifoStamped};
 use yanju_core::{QueueFixPoint, SimpleFixPoint, events::EventFixPoint};
 
-s.add_property(Ac2001::new());
+s.add_property(VarFifoStamped::new());
 ```
 
 `add_property` may be called before or after constraints are posted: posted
@@ -226,20 +226,20 @@ propagators are moved to the new algorithm in posting order. (A third-party
 algorithm that does not implement `take_propagators` makes it panic after
 constraints were posted.)
 
-| Algorithm | Crate | Scheduling |
-|-----------|-------|------------|
+| Engine | Crate | Scheduling |
+|--------|-------|------------|
 | `QueueFixPoint` (default) | yanju-core | propagation queue with per-variable watch lists fed by the store's write log (as MiniCP / OscaR); models with at most 8 propagators are swept. `QueueFixPoint::always_queue()` disables the sweep, `QueueFixPoint::with_event_skip()` skips propagators by subscribed events |
 | `SimpleFixPoint` | yanju-core | re-runs every propagator until a full pass changes nothing (idempotent propagators are skipped when nothing else changed) |
 | `EventFixPoint` | yanju-core (`events`) | revises a propagator only when a subscribed event of a structured variable, or an integer variable of its scope, changed |
-| `Ac3` | yanju-propagators | FIFO queue of propagators, woken by scope variable |
-| `Ac2001` | yanju-propagators | FIFO queue of variables, per-propagator residue stamps |
-| `Ac4` | yanju-propagators | lost-support counters per propagator, LIFO worklist |
-| `Ac6` | yanju-propagators | cyclic sweep over a bitset of unsupported propagators |
+| `PropFifo` | yanju-propagators | FIFO queue of propagators, woken by scope variable |
+| `VarFifoStamped` | yanju-propagators | FIFO queue of variables, per-propagator residue stamps |
+| `PropCounterLifo` | yanju-propagators | lost-support counters per propagator, LIFO worklist |
+| `PropCyclicSweep` | yanju-propagators | cyclic sweep over a bitset of unsupported propagators |
 
-The AC-x names follow the classical algorithms, adapted to opaque
-propagators: an "arc" is a whole propagator, scheduled through its
+The four yanju-propagators engines are inspired by AC-3, AC-2001, AC-4 and
+AC-6 (not the textbook algorithms), adapted to opaque propagators: an "arc" is a whole propagator, scheduled through its
 `scope()`. All algorithms reach the same fix-point on a correct model; they
-differ in how many revisions they make. The AC-x revise every propagator
+differ in how many revisions they make. The four revise every propagator
 that is not `is_stateless()` at least once per fix-point. The fix-point
 design and measurements are in
 [../dev/design/fixpoint-investigation.md](../dev/design/fixpoint-investigation.md).
@@ -247,6 +247,32 @@ design and measurements are in
 Choosing a filtering strength is a per-constraint decision made at
 construction (`AllDifferent::with_level`, `Circuit::with_level`,
 `WeightedSum::stateless`), not through `add_property`.
+
+### Textbook arc consistency for binary constraints
+
+The engine is global; the textbook algorithms AC-3, AC-4, AC-6 and AC-2001 are
+chosen **per constraint** with an `AcAlgo` on a `BinaryAc` propagator over a
+relation (`Extension` pairs, `Predicate` `x op y + k`, or an `Intension`
+closure). All four give the same domains; they differ in work and memory, which
+`AcCounters` measures (`checks`, `list_ops`, `removals`).
+
+```rust
+use yanju_propagators::binary::{AcAlgo, AcCounters, BinaryAc, PredOp, Predicate};
+
+let counters = AcCounters::new();
+let (sm, store) = s.parts_mut();
+let ne = BinaryAc::try_new(PropId(0), Predicate::new(x, y, PredOp::Ne, 0), AcAlgo::Ac6, store, sm)?
+    .with_counters(counters.clone());
+s.add_constraint(ne);
+// after the search: counters.checks(), counters.list_ops(), counters.removals()
+```
+
+`try_new` refuses a hull product `|hull(x)| * |hull(y)|` above
+`BinaryAc::MAX_PAIRS` (2^24). In a `CpModel`, the kinds `BinaryTable`,
+`BinaryNegativeTable` and `BinaryPredicate` post one `BinaryAc` each; their
+first parameter is the algorithm (0 = `SearchSpec::consistency`, default
+`AC2001`; 1 = AC3, 2 = AC4, 3 = AC6, 4 = AC2001) and `SearchSpec::engine`
+chooses the engine. See [web-ui.md](web-ui.md) for the layouts.
 
 ## Limits and configuration
 

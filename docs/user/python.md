@@ -1,6 +1,6 @@
 # Python bindings (`yanju`)
 
-`yanju-py` (in `bindings/python/`) exposes the solver to Python as the package `yanju`. You build a model with a Python API, solve it on the native backend and read solutions, the objective and statistics. The model is the `CpModel` IR of [bridges.md](bridges.md): it has 28 constraint kinds, is validated and resource-limited, and round-trips through the JSON of the [web UI](web-ui.md).
+`yanju-py` (in `bindings/python/`) exposes the solver to Python as the package `yanju`. You build a model with a Python API, solve it on the native backend and read solutions, the objective and statistics. The model is the `CpModel` IR of [bridges.md](bridges.md): it has 31 constraint kinds, is validated and resource-limited, and round-trips through the JSON of the [web UI](web-ui.md).
 
 ## Install
 
@@ -47,12 +47,12 @@ print(r.objective, r.is_optimal, r.as_dict())    # 9 True {'x0': 2, 'x1': 5, 'z'
 
 Everything is imported from `yanju`; the native module `yanju._yanju` is private.
 
-**Constants**: `yanju.__version__`; `yanju.KINDS`, `yanju.HEURISTICS`, `yanju.CONSISTENCIES` (tuples of the constraint kinds, the heuristics and the consistency algorithms the native backend knows).
+**Constants**: `yanju.__version__`; `yanju.KINDS`, `yanju.HEURISTICS`, `yanju.CONSISTENCIES`, `yanju.ENGINES` (tuples of the constraint kinds, the heuristics, the consistency algorithms and the engines the native backend knows).
 
 **`Model()`**
 - Variables: `int_var(min, max, name=None)` (default name `x{index}`), `bool_var(name=None)`, `int_vars(n, min, max, prefix="x")` (names `{prefix}0` .. `{prefix}{n-1}`). They return `IntVar`s; `min > max` raises `InvalidModelError`.
 - Constraints: `add(kind, vars, params=())` appends any IR kind as is; `vars` items are `IntVar`s of this model or `int` indices. The typed helpers below are one call to `add` each, with the layout of [web-ui.md](web-ui.md) (Constraint kinds). Shape errors and unknown kinds are reported by `validate()` and `solve*()`, not by `add`.
-- Objective and search: `minimize(x)`, `maximize(x)`, `clear_objective()`, `set_search(heuristic=None, consistency=None, branching=None)` (names are checked by `validate()`).
+- Objective and search: `minimize(x)`, `maximize(x)`, `clear_objective()`, `set_search(heuristic=None, consistency=None, engine=None, branching=None)` (names are checked by `validate()`; `consistency` is the default algorithm of the binary relation helpers, `engine` the propagation engine).
 - Read-only: `num_vars`, `num_constraints`, `vars`, `objective` (`None` or `(IntVar, "min" | "max")`).
 - `validate(limits=None)`, `to_json()`, `Model.from_json(s)`, `copy()` (also `copy.copy` / `copy.deepcopy`).
 - `solve(*, time_limit_ms=None, node_limit=None, limits=None) -> SolveResult` and `solve_all(*, max_solutions=None, time_limit_ms=None, node_limit=None, limits=None) -> AllSolutions`. All arguments are keyword-only. `solve_all` needs a model without objective and `max_solutions >= 1`.
@@ -64,6 +64,7 @@ Everything is imported from `yanju`; the native module `yanju._yanju` is private
 | Global | `all_different(xs, level="value")` (`"domain"` for domain consistency), `element(array, index, result)`, `table(xs, tuples)`, `negative_table(xs, tuples)`, `circuit(succ)`, `cumulative(starts, durations, demands, capacity)`, `disjunctive(starts, durations)` |
 | Arithmetic | `linear(coeffs, xs, rhs)`, `sum(xs, rhs=0)`, `sliding_sequence(xs, q, lo, hi, values)`, `less_or_equal(x, y, c=0)`, `equal(x, y, c=0)`, `not_equal(x, y, c=0)` (`x <= y + c`, `x = y + c`, `x != y + c`), `absolute(x, y)`, `mul(x, y, z)`, `maximum(xs, y)`, `minimum(xs, y)` |
 | Reified, Boolean | `is_equal(b, x, c)`, `is_less_or_equal(b, x, c)`, `is_equal_var(b, x, y)`, `is_less_or_equal_var(b, x, y)`, `or_(bs)`, `is_or(b, bs)` |
+| Binary relations | `binary_table(x, y, pairs, algo=None)`, `binary_negative_table(x, y, pairs, algo=None)`, `binary_predicate(x, y, op, k=0, algo=None)`: `algo` is `"AC3"`, `"AC4"`, `"AC6"`, `"AC2001"` or `None` (the model default); `op` is `"=="`, `"!="`, `"<"`, `"<="` (`x op y + k`), `"|-|=="` or `"|-|!="` (`\|x - y\| op k`) |
 | Structured | `element_2d(matrix, i, j, z)`, `lex_leq(xs, ys)`, `inverse(f, g)`, `regular(xs, n_states, initial, accepting, transitions)` (`transitions`: `(from, symbol, to)`), `bin_packing(items, sizes, loads)` |
 
 Integers are anything with `__index__` (numpy integers included); `bool` is rejected with `TypeError` wherever an integer is expected. `Model` accepts and ignores constructor arguments, so a subclass can define its own `__init__`; `copy()`, `copy.copy` and `copy.deepcopy` keep the subclass and copy its instance attributes without calling `__init__`; the `IntVar`s of the source stored in those attributes are replaced by the same-index variables of the copy (anywhere inside containers for `deepcopy`; for `copy` in direct attributes and flat lists or tuples of them), so `self.xs = self.int_vars(...)` keeps working on a copy. Not supported by `copy` and `from_json`: subclasses that define `__slots__`, and a `__new__` override with required arguments. An `__index__` method that re-enters the model during a call on that model raises `RuntimeError` (the model is busy). `int_vars(n, ...)` raises `ValueError` when the batch would push the variable count past 2^32 - 1 (the size is otherwise limited at solve time by `limits`).
@@ -87,7 +88,7 @@ m.solve(limits={"max_vars": 1_000_000})
 m.solve(limits="unlimited")
 ```
 
-The fields are `max_vars`, `max_total_domain_bits`, `max_constraints`, `max_table_tuples`, `max_constraint_entries` and `max_gac_alldiff_values` (see [bridges.md](bridges.md)). An unknown key, a negative value or another string raises `ValueError`; another type raises `TypeError`. Exceeding a limit raises `ResourceLimitError`.
+The fields are `max_vars`, `max_total_domain_bits`, `max_constraints`, `max_table_tuples`, `max_constraint_entries`, `max_gac_alldiff_values` and `max_binary_pairs` (see [bridges.md](bridges.md)). An unknown key, a negative value or another string raises `ValueError`; another type raises `TypeError`. Exceeding a limit raises `ResourceLimitError`.
 
 ## Errors
 

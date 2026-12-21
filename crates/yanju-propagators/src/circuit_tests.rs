@@ -10,7 +10,9 @@
 //! equivalence on every consistency algorithm and both state managers.
 
 use crate::test_util::{doms_of, store_of, Rng};
-use crate::{Ac2001, Ac3, Ac4, Ac6, AllDiffLevel, Circuit, Sum};
+use crate::{
+    AllDiffLevel, Circuit, PropCounterLifo, PropCyclicSweep, PropFifo, Sum, VarFifoStamped,
+};
 use yanju_core::{
     domain::{Domain, PropagResult},
     solver::Solver,
@@ -234,10 +236,10 @@ fn enumerate<S: StateManager + Default + 'static>(
 ) -> (u64, Vec<Vec<i64>>) {
     let mut s = Solver::<S>::new();
     match algo {
-        0 => s.add_property(Ac3::new()),
-        1 => s.add_property(Ac2001::new()),
-        2 => s.add_property(Ac4::new()),
-        3 => s.add_property(Ac6::new()),
+        0 => s.add_property(PropFifo::new()),
+        1 => s.add_property(VarFifoStamped::new()),
+        2 => s.add_property(PropCounterLifo::new()),
+        3 => s.add_property(PropCyclicSweep::new()),
         _ => {}
     }
     let ids: Vec<VarId> = inst

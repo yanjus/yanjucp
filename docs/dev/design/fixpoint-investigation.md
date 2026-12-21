@@ -24,7 +24,7 @@ each (times move by a few %).
 | MaxiCP | per variable `onDomain` / `onBind` / `onBounds` stacks; a domain write calls `scheduleAll(list)`; a `scheduled` flag deduplicates; `fixPoint()` drains a priority queue |
 | OscaR | per variable `onBindL2` / `onBoundsL2` / `onDomainL2` watcher lists (+ L1 delta events); a write enqueues only those; `isEnqueuable` flag; priority queues L1 then L2 |
 | ours, `SimpleFixPoint` (the solver default, used by every pvbench run) | no watch lists: every propagator starts dirty, and after any `Changed` **every other propagator is dirty again** (`solver.rs` `fix_point`, `*d = j != i`) |
-| ours, `yanju_propagators::Ac3/Ac2001/Ac4/Ac6` (`sched.rs`) | watch lists, but changes are found by scanning: per revision a size snapshot of the whole scope before and a diff after; per fix-point a stamp pass over every variable (`seed` / `commit`) |
+| ours, `yanju_propagators::PropFifo/VarFifoStamped/PropCounterLifo/PropCyclicSweep` (`sched.rs`) | watch lists, but changes are found by scanning: per revision a size snapshot of the whole scope before and a diff after; per fix-point a stamp pass over every variable (`seed` / `commit`) |
 | ours, `QueueFixPoint` (prototype, d28b2d3) | watch lists fed by a write log (`get_int_var_mut` appends the id), filtered by stamps; structured variables by signature |
 
 The rules model has n + 5 propagators (n ternary channels `z = x + y`, two

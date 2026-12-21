@@ -9,7 +9,8 @@
 //! all reach identical domains.
 
 use crate::{
-    Ac2001, Ac3, Ac4, Ac6, AllDifferent, Among, Circuit, Cumulative, Element, Gcc, Sum, WeightedSum,
+    AllDifferent, Among, Circuit, Cumulative, Element, Gcc, PropCounterLifo, PropCyclicSweep,
+    PropFifo, Sum, VarFifoStamped, WeightedSum,
 };
 use std::sync::{Arc, Mutex};
 use yanju_core::{
@@ -429,10 +430,10 @@ fn enumerate_full(
 ) -> (u64, Vec<Vec<i64>>) {
     let set: Option<SetAlgo> = match algo {
         None => None,
-        Some(0) => Some(Box::new(|s| s.add_property(Ac3::new()))),
-        Some(1) => Some(Box::new(|s| s.add_property(Ac2001::new()))),
-        Some(2) => Some(Box::new(|s| s.add_property(Ac4::new()))),
-        Some(3) => Some(Box::new(|s| s.add_property(Ac6::new()))),
+        Some(0) => Some(Box::new(|s| s.add_property(PropFifo::new()))),
+        Some(1) => Some(Box::new(|s| s.add_property(VarFifoStamped::new()))),
+        Some(2) => Some(Box::new(|s| s.add_property(PropCounterLifo::new()))),
+        Some(3) => Some(Box::new(|s| s.add_property(PropCyclicSweep::new()))),
         // The propagation queue on every model size (the default sweeps
         // small models), and the plain re-run-everything loop.
         Some(4) => Some(Box::new(|s| {
@@ -467,11 +468,11 @@ pub(crate) fn cross_check(base: u64, cases: u64) -> usize {
     let mut consistent = 0;
     for seed in base..base + cases {
         let m = Model::random(seed);
-        let reference = root_fix_point(&m, Ac3::new());
+        let reference = root_fix_point(&m, PropFifo::new());
         let others = [
-            ("AC-2001", root_fix_point(&m, Ac2001::new())),
-            ("AC-4", root_fix_point(&m, Ac4::new())),
-            ("AC-6", root_fix_point(&m, Ac6::new())),
+            ("AC-2001", root_fix_point(&m, VarFifoStamped::new())),
+            ("AC-4", root_fix_point(&m, PropCounterLifo::new())),
+            ("AC-6", root_fix_point(&m, PropCyclicSweep::new())),
             ("QueueFixPoint", root_fix_point_default(&m)),
         ];
         for (name, got) in &others {
@@ -556,7 +557,7 @@ pub(crate) fn random_walk_with(
                         doms: domains(&st),
                         cons: m.cons.clone(),
                     };
-                    let expected = root_fix_point(&snapshot, Ac3::new());
+                    let expected = root_fix_point(&snapshot, PropFifo::new());
                     let got = algo.fix_point(&mut sm, &mut st);
                     let got = (got != PropagResult::Failure).then(|| domains(&st));
                     assert_eq!(
@@ -587,10 +588,10 @@ pub(crate) fn cross_check_storage(base: u64, cases: u64) -> usize {
         let m = Model::random(seed);
         let roots = |s: DomainStorage| {
             [
-                root_fix_point_with(&m, Ac3::new(), s),
-                root_fix_point_with(&m, Ac2001::new(), s),
-                root_fix_point_with(&m, Ac4::new(), s),
-                root_fix_point_with(&m, Ac6::new(), s),
+                root_fix_point_with(&m, PropFifo::new(), s),
+                root_fix_point_with(&m, VarFifoStamped::new(), s),
+                root_fix_point_with(&m, PropCounterLifo::new(), s),
+                root_fix_point_with(&m, PropCyclicSweep::new(), s),
                 root_fix_point_default_with(&m, s),
             ]
         };
@@ -859,7 +860,7 @@ pub(crate) fn wide_oracle_check(base: u64, cases: u64) -> usize {
             let (_, sols) = enumerate_full(&m, algo, false, DomainStorage::Auto);
             assert_eq!(sols, expected, "seed {seed}: algorithm {algo:?} on {m:?}");
         }
-        let root = root_fix_point_with(&m, Ac3::new(), DomainStorage::Discrete);
+        let root = root_fix_point_with(&m, PropFifo::new(), DomainStorage::Discrete);
         match root {
             None => assert!(expected.is_empty(), "seed {seed}: root failed on {m:?}"),
             Some(doms) => {

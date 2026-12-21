@@ -12,7 +12,7 @@ use std::time::Instant;
 use yanju_core::{SearchControl, Solver, TrailingStateManager};
 use yanju_mining::data::SequenceDb;
 use yanju_mining::spm::{self, TimeOptions};
-use yanju_propagators::Ac2001;
+use yanju_propagators::VarFifoStamped;
 
 /// Deterministic skewed database: `n` sequences of length 10..40 over 100
 /// items (low ids more frequent), timestamps with gaps 1..4.
@@ -58,7 +58,7 @@ fn perf_synthetic_sdb() {
         for ac2001 in [false, true] {
             let mut s = Solver::<TrailingStateManager>::new();
             if ac2001 {
-                s.add_property(Ac2001::new());
+                s.add_property(VarFifoStamped::new());
             }
             let t = Instant::now();
             let vars = match name {

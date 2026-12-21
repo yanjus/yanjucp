@@ -21,7 +21,10 @@ use yanju_core::{
     variables::{PropId, VarId, VariableStore},
     PropagResult, Propagator,
 };
-use yanju_propagators::{Ac2001, Ac3, Ac4, Ac6, AllDifferent, Cumulative, Sum, WeightedSum};
+use yanju_propagators::{
+    AllDifferent, Cumulative, PropCounterLifo, PropCyclicSweep, PropFifo, Sum, VarFifoStamped,
+    WeightedSum,
+};
 use yanju_search::{
     DomDeg, DomWDeg, FirstFail, ImpactBased, LnsStrategy, RandomVal, RandomVar, RestartStrategy,
 };
@@ -45,10 +48,10 @@ struct B {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Algo {
     SimpleFixPoint = 0,
-    Ac3,
-    Ac4,
-    Ac6,
-    Ac2001,
+    PropFifo,
+    PropCounterLifo,
+    PropCyclicSweep,
+    VarFifoStamped,
 }
 static ALGO: AtomicU8 = AtomicU8::new(0);
 
@@ -61,10 +64,10 @@ impl B {
     fn new() -> Self {
         let mut s = Sv::new();
         match ALGO.load(Ordering::Relaxed) {
-            1 => s.add_property(Ac3::new()),
-            2 => s.add_property(Ac4::new()),
-            3 => s.add_property(Ac6::new()),
-            4 => s.add_property(Ac2001::new()),
+            1 => s.add_property(PropFifo::new()),
+            2 => s.add_property(PropCounterLifo::new()),
+            3 => s.add_property(PropCyclicSweep::new()),
+            4 => s.add_property(VarFifoStamped::new()),
             _ => {}
         }
         B { s, next: 0 }

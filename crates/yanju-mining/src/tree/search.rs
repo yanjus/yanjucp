@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use yanju_core::state::StateManager;
 use yanju_core::variables::Variable;
 use yanju_core::{PropagResult, Solver, TrailingStateManager, VarId};
-use yanju_propagators::ac3::Ac3;
+use yanju_propagators::prop_fifo::PropFifo;
 use yanju_search::{and_or_search, AndOrConfig, AndOrProblem, AndOrResult, AndOrStats, Expansion};
 
 /// The [`AndOrProblem`] of a posted [`DTree`] (OscaR `ANDORSearch.ORnode` /
@@ -311,7 +311,7 @@ pub fn learn_optimal_tree_with<S: StateManager + Default>(
         };
     }
     let mut solver = Solver::<S>::new();
-    solver.add_property(Ac3::new());
+    solver.add_property(PropFifo::new());
     let built = DTree::new(&mut solver, db, depth).and_then(|mut t| {
         let r = t.post_default(&mut solver, threshold, config.complete, config.heuristic)?;
         Ok((t, r))

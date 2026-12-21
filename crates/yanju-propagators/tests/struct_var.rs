@@ -15,7 +15,7 @@ use yanju_core::{
     BranchingHeuristic, CopyingStateManager, Decision, DecisionKind, Domain, PropId, PropagResult,
     Propagator, SearchControl, Solver, StateManager, StructVar, TrailingStateManager, VarId,
 };
-use yanju_propagators::{Ac2001, Ac3, Ac4, Ac6};
+use yanju_propagators::{PropCounterLifo, PropCyclicSweep, PropFifo, VarFifoStamped};
 
 /// A toy subset variable over `0..n`: op 0 = include(arg), refuted by
 /// exclude(arg).
@@ -222,10 +222,10 @@ impl<S: StateManager> BranchingHeuristic<S> for SetFirst {
 #[derive(Clone, Copy, Debug)]
 enum Algo {
     Default,
-    Ac3,
-    Ac2001,
-    Ac4,
-    Ac6,
+    PropFifo,
+    VarFifoStamped,
+    PropCounterLifo,
+    PropCyclicSweep,
 }
 
 const N: u32 = 6;
@@ -236,10 +236,10 @@ fn run<S: StateManager + Default>(algo: Algo) -> Vec<(Vec<u32>, i64)> {
     let mut s = Solver::<S>::new();
     match algo {
         Algo::Default => {}
-        Algo::Ac3 => s.add_property(Ac3::new()),
-        Algo::Ac2001 => s.add_property(Ac2001::new()),
-        Algo::Ac4 => s.add_property(Ac4::new()),
-        Algo::Ac6 => s.add_property(Ac6::new()),
+        Algo::PropFifo => s.add_property(PropFifo::new()),
+        Algo::VarFifoStamped => s.add_property(VarFifoStamped::new()),
+        Algo::PropCounterLifo => s.add_property(PropCounterLifo::new()),
+        Algo::PropCyclicSweep => s.add_property(PropCyclicSweep::new()),
     }
     let card = s.add_int_var(Domain::from_range(2, 4));
     let part = RevTriPartition::new(N as usize, s.state_manager_mut());
@@ -294,7 +294,13 @@ fn brute_force() -> Vec<(Vec<u32>, i64)> {
 fn struct_var_enumeration_matches_brute_force_everywhere() {
     let want = brute_force();
     assert!(!want.is_empty());
-    for algo in [Algo::Default, Algo::Ac3, Algo::Ac2001, Algo::Ac4, Algo::Ac6] {
+    for algo in [
+        Algo::Default,
+        Algo::PropFifo,
+        Algo::VarFifoStamped,
+        Algo::PropCounterLifo,
+        Algo::PropCyclicSweep,
+    ] {
         assert_eq!(run::<TrailingStateManager>(algo), want, "Trailing {algo:?}");
         assert_eq!(run::<CopyingStateManager>(algo), want, "Copying {algo:?}");
     }

@@ -1,7 +1,7 @@
 # YAnJu CP Solver (Yet ANother JUstified) - yanju-py
 # Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
 # ICTEAM, UCLouvain
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: Apache-2.0
 """Python bindings of the YAnJu constraint solver (native backend).
 
 Build a :class:`Model`, call :meth:`Model.solve` or :meth:`Model.solve_all`.
@@ -11,11 +11,12 @@ every constraint kind is described in ``docs/user/web-ui.md`` (Constraint kinds)
 
 from __future__ import annotations
 
-from typing import Iterable, Sequence, SupportsIndex, Union
+from typing import Iterable, Optional, Sequence, SupportsIndex, Union
 
 from . import _yanju
 from ._yanju import (
     CONSISTENCIES,
+    ENGINES,
     HEURISTICS,
     KINDS,
     AllSolutions,
@@ -33,6 +34,7 @@ from ._yanju import (
 __all__ = [
     "AllSolutions",
     "CONSISTENCIES",
+    "ENGINES",
     "HEURISTICS",
     "IntVar",
     "InvalidModelError",
@@ -49,6 +51,30 @@ __all__ = [
 
 Var = Union[IntVar, SupportsIndex]
 Vars = Iterable[Var]
+
+
+_ALGOS = {"AC3": 1, "AC4": 2, "AC6": 3, "AC2001": 4}
+_OPS = {"==": 0, "!=": 1, "<": 2, "<=": 3, "|-|==": 4, "|-|!=": 5}
+
+
+def _algo_code(algo: Optional[str]) -> int:
+    """``None`` -> 0 (the model default), else the code of the named algorithm."""
+    if algo is None:
+        return 0
+    name = str(algo).replace("-", "").replace("_", "").upper()
+    if name not in _ALGOS:
+        raise ValueError(f"unknown algo {algo!r} (known: {', '.join(_ALGOS)})")
+    return _ALGOS[name]
+
+
+def _flat_pairs(pairs: Iterable[Sequence[int]]) -> list[int]:
+    flat: list[int] = []
+    for p in pairs:
+        p = list(p)
+        if len(p) != 2:
+            raise ValueError(f"pair of length {len(p)}, expected 2")
+        flat += p
+    return flat
 
 
 def _check_len(what: str, a: Sequence, b: Sequence, other: str) -> None:
@@ -233,3 +259,27 @@ class Model(_yanju.Model):
         items = list(items)
         _check_len("bin_packing sizes", sizes, items, "items")
         self.add("BinPacking", [*items, *loads], sizes)
+
+    # ---- binary relations (textbook arc consistency) ------------------------
+
+    def binary_table(
+        self, x: Var, y: Var, pairs: Iterable[Sequence[int]], algo: Optional[str] = None
+    ) -> None:
+        """``(x, y)`` is one of the allowed ``pairs``. ``algo``: "AC3", "AC4", "AC6",
+        "AC2001", or ``None`` for the model default (``set_search(consistency=)``)."""
+        self.add("BinaryTable", [x, y], [_algo_code(algo), *_flat_pairs(pairs)])
+
+    def binary_negative_table(
+        self, x: Var, y: Var, pairs: Iterable[Sequence[int]], algo: Optional[str] = None
+    ) -> None:
+        """``(x, y)`` is none of the forbidden ``pairs`` (``algo`` as for ``binary_table``)."""
+        self.add("BinaryNegativeTable", [x, y], [_algo_code(algo), *_flat_pairs(pairs)])
+
+    def binary_predicate(
+        self, x: Var, y: Var, op: str, k: int = 0, algo: Optional[str] = None
+    ) -> None:
+        """``x op y + k`` for ``op`` in ``==``, ``!=``, ``<``, ``<=``; ``|x - y| op k`` for
+        ``|-|==`` and ``|-|!=`` (``algo`` as for ``binary_table``)."""
+        if op not in _OPS:
+            raise ValueError(f"unknown op {op!r} (known: {', '.join(_OPS)})")
+        self.add("BinaryPredicate", [x, y], [_algo_code(algo), _OPS[op], k])

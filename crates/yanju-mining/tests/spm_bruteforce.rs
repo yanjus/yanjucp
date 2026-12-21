@@ -18,7 +18,7 @@ use yanju_core::{
 };
 use yanju_mining::data::{Format, SequenceDb};
 use yanju_mining::spm::{self, PpMixed, Ppdc, Ppic, PpicT, TimeOptions};
-use yanju_propagators::{Ac2001, Ac3};
+use yanju_propagators::{PropFifo, VarFifoStamped};
 mod common;
 use common::gen::{rows_to_sdb, time_opts_free};
 
@@ -96,10 +96,10 @@ fn brute(
 #[derive(Clone, Copy, Debug)]
 enum Algo {
     Default,
-    Ac3,
-    Ac2001,
+    PropFifo,
+    VarFifoStamped,
 }
-const ALGOS: [Algo; 3] = [Algo::Default, Algo::Ac3, Algo::Ac2001];
+const ALGOS: [Algo; 3] = [Algo::Default, Algo::PropFifo, Algo::VarFifoStamped];
 
 #[derive(Clone, Copy, Debug)]
 enum Kind {
@@ -123,8 +123,8 @@ fn mine<S: StateManager + Default>(
     let mut s = Solver::<S>::new();
     match algo {
         Algo::Default => {}
-        Algo::Ac3 => s.add_property(Ac3::<S>::new()),
-        Algo::Ac2001 => s.add_property(Ac2001::<S>::new()),
+        Algo::PropFifo => s.add_property(PropFifo::<S>::new()),
+        Algo::VarFifoStamped => s.add_property(VarFifoStamped::<S>::new()),
     }
     let vars: Vec<VarId> = if raw {
         let hi = db.n_items() as i64;

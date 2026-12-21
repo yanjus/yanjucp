@@ -1,7 +1,7 @@
 // YAnJu CP Solver (Yet ANother JUstified) - yanju-py
 // Copyright (c) 2026 John O. R. Aoga (johnaoga) <john.aoga@uclouvain.be>
 // ICTEAM, UCLouvain
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 //! Python bindings of the YAnJu CP solver: the native module `yanju._yanju`
 //! (specs.md Feature 11). The public API is the pure-Python package `yanju`,
@@ -21,7 +21,7 @@ use pyo3::types::{PyBool, PyDict, PyList, PyString, PyTuple, PyType};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use yanju_bridges::backend::{Backend, ALL_KINDS};
-use yanju_bridges::model::{KNOWN_CONSISTENCY, KNOWN_HEURISTICS};
+use yanju_bridges::model::{KNOWN_CONSISTENCY, KNOWN_ENGINES, KNOWN_HEURISTICS};
 use yanju_bridges::{
     BridgeError, ConstraintSpec, CpModel, ModelLimits, NativeBackend, ObjectiveSpec, SolverBackend,
     VarSpec,
@@ -184,6 +184,7 @@ fn parse_limits(arg: Option<&Bound<'_, PyAny>>) -> PyResult<ModelLimits> {
             "max_table_tuples" => l.max_table_tuples = size,
             "max_constraint_entries" => l.max_constraint_entries = size,
             "max_gac_alldiff_values" => l.max_gac_alldiff_values = n,
+            "max_binary_pairs" => l.max_binary_pairs = n,
             _ => return Err(PyValueError::new_err(format!("unknown limit `{name}`"))),
         }
     }
@@ -596,18 +597,20 @@ impl Model {
         self.cp.objective = None;
     }
 
-    #[pyo3(signature = (heuristic=None, consistency=None, branching=None))]
+    #[pyo3(signature = (heuristic=None, consistency=None, engine=None, branching=None))]
     fn set_search(
         slf: &Bound<'_, Self>,
         heuristic: Option<String>,
         consistency: Option<String>,
+        engine: Option<String>,
         branching: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<()> {
         let (id, n) = Self::head(slf)?;
         let branching = branching.map_or(Ok(vec![]), |b| var_indices(b, id, n))?;
         let mut m = slf.try_borrow_mut()?;
         let s = &mut m.cp.search;
-        (s.heuristic, s.consistency, s.branching) = (heuristic, consistency, branching);
+        (s.heuristic, s.consistency, s.engine, s.branching) =
+            (heuristic, consistency, engine, branching);
         Ok(())
     }
 
@@ -790,5 +793,6 @@ fn _yanju(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("KINDS", strs(py, ALL_KINDS)?)?;
     m.add("HEURISTICS", strs(py, KNOWN_HEURISTICS)?)?;
     m.add("CONSISTENCIES", strs(py, KNOWN_CONSISTENCY)?)?;
+    m.add("ENGINES", strs(py, KNOWN_ENGINES)?)?;
     Ok(())
 }

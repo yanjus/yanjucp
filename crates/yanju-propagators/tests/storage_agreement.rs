@@ -20,7 +20,10 @@ use yanju_core::{
     variables::PropId,
     ConsistencyAlgorithm,
 };
-use yanju_propagators::{Ac2001, Ac3, Ac4, Ac6, AllDiffLevel, AllDifferent, WeightedSum};
+use yanju_propagators::{
+    AllDiffLevel, AllDifferent, PropCounterLifo, PropCyclicSweep, PropFifo, VarFifoStamped,
+    WeightedSum,
+};
 
 /// Values are `k·scale` for `k` in `lo..=hi`.
 fn dom(lo: i64, hi: i64, scale: i64, storage: DomainStorage) -> Domain {
@@ -89,10 +92,10 @@ fn all_algos<S: StateManager + Default>(
     level: AllDiffLevel,
 ) -> Vec<Outcome> {
     vec![
-        queens::<S, _>(n, scale, storage, level, Ac3::new()),
-        queens::<S, _>(n, scale, storage, level, Ac2001::new()),
-        queens::<S, _>(n, scale, storage, level, Ac4::new()),
-        queens::<S, _>(n, scale, storage, level, Ac6::new()),
+        queens::<S, _>(n, scale, storage, level, PropFifo::new()),
+        queens::<S, _>(n, scale, storage, level, VarFifoStamped::new()),
+        queens::<S, _>(n, scale, storage, level, PropCounterLifo::new()),
+        queens::<S, _>(n, scale, storage, level, PropCyclicSweep::new()),
     ]
 }
 

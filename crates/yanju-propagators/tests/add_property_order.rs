@@ -14,7 +14,7 @@ use yanju_core::{
     variables::{PropId, VarId, VariableStore},
     ConsistencyAlgorithm, PropagResult, Propagator,
 };
-use yanju_propagators::{Ac2001, Ac3, Ac4, Ac6, AllDifferent};
+use yanju_propagators::{AllDifferent, PropCounterLifo, PropCyclicSweep, PropFifo, VarFifoStamped};
 
 type SM = TrailingStateManager;
 type SetAlgo = Box<dyn Fn(&mut Solver<SM>)>;
@@ -30,7 +30,7 @@ fn pigeonhole(s: &mut Solver<SM>, n: i64) {
 
 fn reference(n: i64) -> (SolveStatus, u64) {
     let mut s = Solver::<SM>::new();
-    s.add_property(Ac3::<SM>::new());
+    s.add_property(PropFifo::<SM>::new());
     pigeonhole(&mut s, n);
     let r = s.solve();
     (r.status, r.stats.nodes)
@@ -41,10 +41,10 @@ fn test_add_property_after_constraints_keeps_them() {
     let (status, nodes) = reference(6);
     assert_eq!(status, SolveStatus::Unsat);
     let algos: Vec<SetAlgo> = vec![
-        Box::new(|s| s.add_property(Ac3::<SM>::new())),
-        Box::new(|s| s.add_property(Ac4::<SM>::new())),
-        Box::new(|s| s.add_property(Ac6::<SM>::new())),
-        Box::new(|s| s.add_property(Ac2001::<SM>::new())),
+        Box::new(|s| s.add_property(PropFifo::<SM>::new())),
+        Box::new(|s| s.add_property(PropCounterLifo::<SM>::new())),
+        Box::new(|s| s.add_property(PropCyclicSweep::<SM>::new())),
+        Box::new(|s| s.add_property(VarFifoStamped::<SM>::new())),
     ];
     for set in &algos {
         // Posted under the default fix-point (`QueueFixPoint`), then switched.
@@ -57,10 +57,10 @@ fn test_add_property_after_constraints_keeps_them() {
     }
     // Switching twice (AC-3 → AC-6 → AC-2001) keeps them too.
     let mut s = Solver::<SM>::new();
-    s.add_property(Ac3::<SM>::new());
+    s.add_property(PropFifo::<SM>::new());
     pigeonhole(&mut s, 6);
-    s.add_property(Ac6::<SM>::new());
-    s.add_property(Ac2001::<SM>::new());
+    s.add_property(PropCyclicSweep::<SM>::new());
+    s.add_property(VarFifoStamped::<SM>::new());
     assert_eq!(s.solve().status, SolveStatus::Unsat);
 }
 
@@ -88,5 +88,5 @@ fn test_add_property_panics_when_constraints_cannot_be_moved() {
     let mut s = Solver::<SM>::new();
     s.add_property(Opaque(Vec::new()));
     pigeonhole(&mut s, 3);
-    s.add_property(Ac3::<SM>::new());
+    s.add_property(PropFifo::<SM>::new());
 }
