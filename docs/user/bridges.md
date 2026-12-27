@@ -412,7 +412,8 @@ so the pinned jars are downloaded.
 
 Defects found in the external solvers while bridging, and the workarounds in
 the glues (for example MaxiCP's `Among` missing failures, the MaxiCP horizon,
-`InversePerm` on wide domains, OscaR's `Maximum` / `Minimum` and `MulVar`), are
+`InversePerm` on wide domains, repeated tuples in MaxiCP's and OscaR's negative
+tables, OscaR's `Maximum` / `Minimum` and `MulVar`), are
 documented with reproducers in
 [maxicp-issues.md](../dev/upstream/maxicp-issues.md) and
 [oscar-issues.md](../dev/upstream/oscar-issues.md).
