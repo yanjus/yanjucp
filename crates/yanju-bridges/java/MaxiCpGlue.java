@@ -28,7 +28,7 @@
  *   Maximum         -> new Maximum(xs, y); Minimum: Maximum over minus(x_i), minus(y)
  *   IsEqual / IsLessOrEqual / IsEqualVar / IsLessOrEqualVar -> eq(isEq / isLe(..), b)
  *   Or / IsOr       -> or(isEq(b_i, 1)..) / eq(isOr(..), b), the b_i restricted to {0, 1}
- *   NegativeTable   -> negTable(x, int[][])            (NegTableCT)
+ *   NegativeTable   -> negTable(x, distinct rows)       (NegTableCT; duplicates break it)
  *   Element2D       -> eq(element(int[][], i, j), z)   (Element2D)
  *   LexLeq          -> new LexLe(xs, ys, false)
  *   Inverse         -> new InversePerm(f, g), f and g first restricted to [0, n)
@@ -147,6 +147,23 @@ public class MaxiCpGlue {
         CPIntVar[] r = new CPIntVar[vs.length];
         for (int k = 0; k < vs.length; k++) r[k] = x[vs[k]];
         return r;
+    }
+
+    /**
+     * The m rows of p (n values each) with repeated rows removed, first occurrence kept.
+     * Negative Compact-Table (MaxiCP NegTableCT, OscaR TableCTNeg) removes a value when the
+     * count of valid forbidden tuples equals a threshold: a repeated tuple inflates that count,
+     * so the constraint lets forbidden assignments through or removes valid ones.
+     */
+    private static int[][] distinctRows(int[] p, int n) {
+        java.util.LinkedHashMap<java.util.List<Integer>, int[]> rows = new java.util.LinkedHashMap<>();
+        for (int r = 0; r < p.length / n; r++) {
+            int[] t = java.util.Arrays.copyOfRange(p, r * n, (r + 1) * n);
+            java.util.List<Integer> key = new java.util.ArrayList<>(n);
+            for (int v : t) key.add(v);
+            rows.putIfAbsent(key, t);
+        }
+        return rows.values().toArray(new int[0][]);
     }
 
     /** Like {@link #vars}, but every repeat of a variable is a fresh copy constrained equal. */
@@ -319,8 +336,7 @@ public class MaxiCpGlue {
             case "NegativeTable": {
                 int m = p.length / n;
                 if (m == 0) break; // nothing forbidden
-                int[][] tab = new int[m][n];
-                for (int r = 0; r < m; r++) System.arraycopy(p, r * n, tab[r], 0, n);
+                int[][] tab = distinctRows(p, n); // see distinctRows
                 cp.post(CPFactory.negTable(distinctVars(vs), tab));
                 break;
             }

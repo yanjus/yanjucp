@@ -66,6 +66,7 @@ regression checks (see issue 1).
 | 4 | `examples/raw/darp/DARPSeqVar` | example bug | the branching score ignores the detour |
 | 5 | both `DARPSeqVar` examples | example bug | the capacity is scaled by 100 but the loads are not, so it never binds |
 | 6 | `constraints/InversePerm` | crash | `ArrayIndexOutOfBoundsException` when a domain is wider than `[0, n)` |
+| 7 | `constraints/NegTableCT` | soundness | a repeated forbidden tuple accepts forbidden solutions or removes valid ones |
 
 ## 1. `Among` accepts invalid solutions
 
@@ -256,6 +257,29 @@ wider).
 **Fix.** Restrict `y[i]` to `[0, n-1]` like `x[i]`, before reading any
 domain, and size `values` by the largest domain (or read deltas in
 chunks). The `yanju-bridges` glue restricts both arrays before posting.
+
+## 7. `NegTableCT` with a repeated tuple
+
+Found 2026-12-24 by the cross-backend agreement run (E012); also in 1.0.1.
+
+**Where.** `NegTableCT.propagate` removes a value when the number of valid
+forbidden tuples supporting it equals the number of valid tuples
+(`threshold == validTuples.countIntersection(...)`, line 245 in 1.0.0,
+251 in 1.0.1). A tuple listed twice is counted twice. The constructor only
+`assert`s there is no duplicate (line 60 / 64), so without `-ea` nothing
+checks it.
+
+**Effect.** With `x, y in [0, 2]`:
+* `{(0,0), (0,0)}`: 9 solutions instead of 8, `(0,0)` is returned;
+* `{(0,0), (0,0), (0,0)}`: 6 instead of 8, the valid `(1,0)` and `(2,0)` are lost.
+
+**Second defect, under `-ea`.** `hasDuplicates` compares tuples by
+`Arrays.hashCode` only (line 103 / 107), so it also rejects tables with
+distinct tuples, for example `{(0,31), (1,0)}` (both hash to 992).
+
+**Fix.** Remove repeated tuples in the constructor (counting with `>=` would
+be wrong), and compare tuples by value in `hasDuplicates`. The
+`yanju-bridges` glue removes repeated tuples before posting.
 
 ## Not issues
 

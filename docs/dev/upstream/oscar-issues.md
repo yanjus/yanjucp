@@ -45,6 +45,7 @@ X1 MulVar(x, y, z), x, y in [-1,1], z in [1,2]
 | 1 | `constraints/Maximum`, `Minimum` | soundness | accept solutions where `y` is not the maximum (minimum) |
 | 2 | `Eq`, `LeEq` on two views of one variable | soundness | `x = x - 1` and `x <= x - 1` have a solution |
 | 3 | `constraints/MulVar` | crash | `assert(!z.isBound)` fails when the bounds update fixes `z` |
+| 4 | `constraints/tables/TableCTNeg` | soundness | a repeated forbidden tuple accepts forbidden solutions or removes valid ones |
 
 ## 1. `Maximum` and `Minimum` accept wrong solutions
 
@@ -98,8 +99,24 @@ corners `{-1, 1}`, so `z` becomes 1. The assertion then throws
 **Fix.** Re-check `z.isBound` after the corner update and post
 `MulCteRes(x, y, z.min)`, as the earlier branch does.
 
+## 4. `TableCTNeg` with a repeated tuple
+
+Found 2026-12-24 by the cross-backend agreement run (E012).
+
+**Where.** `TableCTNeg` removes a value when the number of valid forbidden
+tuples supporting it equals the size of the rest of the Cartesian product
+(`count == cardinalSize`, line 213). The table is filtered to the domains
+(line 49) but not deduplicated, so a tuple listed twice is counted twice.
+
+**Effect.** With `x, y in [0, 2]`: `{(0,0), (0,0)}` gives 9 solutions instead
+of 8, `(0,0)` included; `{(0,0), (0,0), (0,0)}` gives 6, the valid `(1,0)`
+and `(2,0)` are lost. Same results with and without `-ea`.
+
+**Fix.** Remove repeated tuples when the table is filtered.
+
 ## Workarounds in `yanju-bridges`
 
 `OscarGlue.java` decomposes `Maximum` / `Minimum`: `y >= x_i` for all `i`,
 plus an `Or` of `EqReifVar(x_i, y)`. It decides `x op x + c` from `c` alone,
 and posts `Mul` as a table of products when `|D(x)| * |D(y)| <= 2^16`.
+It removes repeated tuples from a negative table before posting `TableCTNeg`.

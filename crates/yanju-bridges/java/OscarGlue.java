@@ -34,7 +34,7 @@
  *   IsEqualVar / IsLessOrEqualVar -> new EqReifVar(x, y, b') / GrEqVarReif(y, x, b')
  *   Or / IsOr       -> new Or(b'..) / OrReif(b'.., b')
  *                      (each b' a CPBoolVar constrained equal to the model variable)
- *   NegativeTable   -> new tables.TableCTNeg(x, int[][])
+ *   NegativeTable   -> new tables.TableCTNeg(x, distinct rows)  (duplicates break it)
  *   Element2D       -> Eq(element(int[][], i, j), z)
  *   LexLeq / Inverse -> new LexLeq / Inverse(xs, ys)
  *   Regular         -> state variables q_0..q_n with q_0 = initial, q_n accepting and
@@ -208,6 +208,23 @@ public class OscarGlue {
         CPIntVar[] r = new CPIntVar[vs.length];
         for (int k = 0; k < vs.length; k++) r[k] = x[vs[k]];
         return r;
+    }
+
+    /**
+     * The m rows of p (n values each) with repeated rows removed, first occurrence kept.
+     * Negative Compact-Table (MaxiCP NegTableCT, OscaR TableCTNeg) removes a value when the
+     * count of valid forbidden tuples equals a threshold: a repeated tuple inflates that count,
+     * so the constraint lets forbidden assignments through or removes valid ones.
+     */
+    private static int[][] distinctRows(int[] p, int n) {
+        java.util.LinkedHashMap<java.util.List<Integer>, int[]> rows = new java.util.LinkedHashMap<>();
+        for (int r = 0; r < p.length / n; r++) {
+            int[] t = java.util.Arrays.copyOfRange(p, r * n, (r + 1) * n);
+            java.util.List<Integer> key = new java.util.ArrayList<>(n);
+            for (int v : t) key.add(v);
+            rows.putIfAbsent(key, t);
+        }
+        return rows.values().toArray(new int[0][]);
     }
 
     /** Like {@link #vars}, but every repeat of a variable is a fresh copy constrained equal. */
@@ -400,8 +417,7 @@ public class OscarGlue {
             case "NegativeTable": {
                 int m = p.length / n;
                 if (m == 0) break; // nothing forbidden
-                int[][] tab = new int[m][n];
-                for (int r = 0; r < m; r++) System.arraycopy(p, r * n, tab[r], 0, n);
+                int[][] tab = distinctRows(p, n); // see distinctRows
                 add(new TableCTNeg(distinctVars(vs), tab));
                 break;
             }
